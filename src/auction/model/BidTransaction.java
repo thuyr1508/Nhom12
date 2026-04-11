@@ -4,6 +4,7 @@ package auction.model;
 import java.time.LocalDateTime;
 
 public class BidTransaction {
+    private String productId; // id sản phẩm
     private String bidderId; // id của người bid
     private double amount; // số tiền bid
     private LocalDateTime time; // thời gian bid
@@ -12,6 +13,9 @@ public class BidTransaction {
         this.bidderId = bidderId;
         this.amount = amount;
         this.time = time;
+    }
+    public String getProductId() {
+        return productId;
     }
     public String getBidderId() {
         return bidderId;
