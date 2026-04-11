@@ -1,11 +1,11 @@
 package auction.exception;
 
-// giá bid thấp hơn giá hiện tại
-public class InvalidBidException extends AuctionException {
+// lỗi giá bid thấp hơn giá hiện tại
+public class BidTooLowException extends AuctionException {
     private double bidAmount; // giá người dùng nhập
     private double currentPrice; // giá hiện tại
 
-    public InvalidBidException(double bidAmount, double currentPrice) {
+    public BidTooLowException(double bidAmount, double currentPrice) {
         super("Bid must be greater than the current price: " + currentPrice + " !");
 
         // lưu lại dữ liệu
