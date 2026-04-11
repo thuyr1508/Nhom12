@@ -1,5 +1,6 @@
 package auction.exception;
 
+// lỗi nhiều người bid cùng lúc, chuẩn bị bid nhưng dữ liệu đã thay đổi trong lúc xử lí
 public class StaleBidException extends AuctionException {
     private double bidAmount; // giá user đặt
     private double expectedPrice; // giá user nhìn thấy hiện tại
