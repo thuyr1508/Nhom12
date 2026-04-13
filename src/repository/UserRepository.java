@@ -7,40 +7,40 @@ import java.util.List;
 
 public class UserRepository {
 
-    private List<User> danhSachUser = new ArrayList<>();
+    private List<User> users = new ArrayList<>();
 
     // Thêm user
-    public void themUser(User user) {
-        danhSachUser.add(user);
+    public void addUser(User user) {
+        users.add(user);
     }
 
-    // Lấy tất cả user
-    public List<User> layTatCaUser() {
-        return danhSachUser;
+    // Lấy danh sách user
+    public List<User> getAllUsers() {
+        return users;
     }
 
-    // Tìm user theo id
-    public User timTheoId(String id) {
-        for (User user : danhSachUser) {
-            if (user.getId().equals(id)) {
+    // Tìm theo userId
+    public User findById(String userId) {
+
+        for (User user : users) {
+            if (user.getUserId().equals(userId)) {
                 return user;
             }
         }
+
         return null;
     }
 
-    // Tìm user theo tên đăng nhập
-    public User timTheoTenDangNhap(String tenDangNhap) {
-        for (User user : danhSachUser) {
-            if (user.getTenDangNhap().equals(tenDangNhap)) {
+    // Tìm theo userName
+    public User findByUserName(String userName) {
+
+        for (User user : users) {
+            if (user.getUserName().equals(userName)) {
                 return user;
             }
         }
+
         return null;
     }
 
-    // Xóa user
-    public void xoaUser(User user) {
-        danhSachUser.remove(user);
-    }
 }
