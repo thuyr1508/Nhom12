@@ -3,14 +3,11 @@ package auction.service;
 import auction.model.Product;
 import auction.model.BidTransaction;
 import auction.repository.BidRepository;
+import java.time.LocalDateTime;
+import java.util.List;
 
-// điều phối
 public class AuctionService {
-    private final AuctionRepository auctionRepository;
-    private final BidService bidService;
 
-    public AuctionService(AuctionRepository auctionRepository, BidService bidService) {
-        this.auctionRepository = auctionRepository;
-        this. bidService = bidService;
-    }
+    // danh sách sản phẩm sẽ được đấu giá lần lượt
+    private final List<Product> products;
 }
