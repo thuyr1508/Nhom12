@@ -64,7 +64,32 @@ public class Product {
     public String getProName() {
         return proName;
     }
-    public ProductStatus status() {
+    public ProductStatus getStatus() {
         return status;
+    }
+
+    // lấy id sản phẩm
+    public String getProId() {
+        return proId;
+    }
+
+    // lấy giá hiện tại
+    public double getCurrentPrice() {
+        return currentPrice;
+    }
+
+    // cập nhật giá khi có bid mới
+    public void setCurrentPrice(double currentPrice) {
+        this.currentPrice = currentPrice;
+    }
+
+    // lấy thời gian kết thuc
+    public LocalDateTime getEndTime() {
+        return endTime;
+    }
+
+    // cập nhật thời gian kết thúc (dùng cho anti-spining)
+    public void setEndTime(LocalDateTime endTime) {
+        this.endTime = endTime;
     }
 }
