@@ -88,7 +88,7 @@ public class Product {
         return endTime;
     }
 
-    // cập nhật thời gian kết thúc (dùng cho anti-spining)
+    // cập nhật thời gian kết thúc (dùng cho anti-sniping)
     public void setEndTime(LocalDateTime endTime) {
         this.endTime = endTime;
     }
