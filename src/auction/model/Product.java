@@ -20,7 +20,7 @@ public class Product {
     private LocalDateTime endTime;
 
     //Khởi tạo constructor
-    public Product(String proName, String proType, String description,double startPrice, LocalDateTime startTime, LocalDateTime endTime) {
+    public Product(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime) {
         this.proId = UUID.randomUUID().toString();
         this.proName = proName;
         this.proType = proType;
@@ -34,6 +34,36 @@ public class Product {
         this.endTime = endTime;
 
         this.status = ProductStatus.PENDING;
+    }
+
+    // Constructor đọc từ file (giữ nguyên ID khi tải lại app)
+    public Product(String proId, String proName, String proType, String description, ProductStatus status, double startPrice, double currentPrice, LocalDateTime startTime, LocalDateTime endTime) {
+        this.proId = proId;
+        this.proName = proName;
+        this.proType = proType;
+        this.description = description;
+        this.status = status;
+        this.startPrice = startPrice;
+        this.currentPrice = currentPrice;
+        this.startTime = startTime;
+        this.endTime = endTime;
+    }
+
+    //Chuyển dữ liệu từ String trong .txt -> object
+    public static Product fromFileString(String line) {
+        String[] parts = line.split("\\|");
+
+        return new Product(
+                parts[0], //proId
+                parts[1], //proName
+                parts[2], //proType
+                parts[3], //description
+                ProductStatus.valueOf(parts[4]), //status
+                Double.parseDouble(parts[5]), //startPrice
+                Double.parseDouble(parts[6]), //currentPrice
+                LocalDateTime.parse(parts[7]), //startTime
+                LocalDateTime.parse(parts[8]) //endTime
+        );
     }
 
     //Admin duyệt
@@ -61,10 +91,30 @@ public class Product {
     }
 
     //Gọi thuộc tính
+    public String getProId() { return proId;}
     public String getProName() {
         return proName;
     }
+    public String getProType() { return proType;}
+    public String getDescription() { return description;}
     public ProductStatus status() {
         return status;
+    }
+
+    public double getStartPrice() { return startPrice;}
+    public double getCurrentPrice() { return currentPrice;}
+    public LocalDateTime getStartTime() { return startTime;}
+    public LocalDateTime getEndTime() { return endTime;}
+
+    public String toFileString() {
+        return proId + "|" +
+                proName + "|" +
+                proType + "|" +
+                description + "|" +
+                status + "|" +
+                startPrice + "|" +
+                currentPrice + "|" +
+                startTime + "|" +
+                endTime + "|";
     }
 }
