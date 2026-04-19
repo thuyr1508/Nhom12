@@ -7,7 +7,8 @@ import auction.exception.AuctionSessionNotStartedException;
 import auction.model.Product;
 import java.util.List;
 
-// quản lí các sản phẩm đấu giá
+// ĐIỀU PHỐI
+// Quản lí phiên đấu giá, biết đang đấu giá sản phẩm nào, chuyển sản phẩm
 public class AuctionService {
 
     // danh sách sản phẩm sẽ được đấu giá lần lượt
@@ -27,7 +28,7 @@ public class AuctionService {
     }
 
     // BẮT ĐẦU PHIÊN
-    public void startAution() throws AuctionSessionNotStartedException {
+    public void startAuction() throws AuctionSessionNotStartedException {
 
         // kiểm tra xem có sản phẩm không
         if (products.isEmpty()) {

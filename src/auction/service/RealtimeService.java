@@ -1,28 +1,27 @@
 package auction.service;
 
-import auction.model.BidTransaction;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+// THÔNG BÁO
+// Gửi thông tin khi có bid mới, cập nhật cho tất cả client
 public class RealtimeService {
-
-    // Interface cho client lắng nghe
-    public interface Listener {
-        void onNewBid(BidTransaction bid);
-    }
-
-    // Danh sách client
-    private final List<Listener> listeners = new ArrayList<>();
+    private final CopyOnWriteArrayList<ClientSession> clients = new CopyOnWriteArrayList<>();
 
     // Đăng ký client
-    public void register(Listener listener) {
-        listeners.add(listener);
+    public void register(ClientSession client) {
+        clients.add(client);
     }
 
-    // Thông báo khi có bid mới
-    public void notifyNewBid(BidTransaction bid) {
-        for (Listener l : listeners) {
-            l.onNewBid(bid);
+    // Hủy đăng ký
+    public void remove(ClientSession client) {
+        clients.remove(client);
+    }
+
+    // gửi realtime cho tất cả client
+    public void broadcastBidUpdate(String productId, String bidderId, double amount, LocalDateTime endTime) {
+        for (ClientSession client : clients) {
+            client.send("BID_UPDATE|" + productId + "|" + bidderId + "|" + amount + "|" + endTime);
         }
     }
 }
