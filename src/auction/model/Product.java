@@ -92,4 +92,5 @@ public class Product {
     public void setEndTime(LocalDateTime endTime) {
         this.endTime = endTime;
     }
+
 }
