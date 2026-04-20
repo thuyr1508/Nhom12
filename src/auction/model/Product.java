@@ -90,31 +90,4 @@ public class Product {
         }
     }
 
-    //Gọi thuộc tính
-    public String getProId() { return proId;}
-    public String getProName() {
-        return proName;
-    }
-    public String getProType() { return proType;}
-    public String getDescription() { return description;}
-    public ProductStatus status() {
-        return status;
-    }
-
-    public double getStartPrice() { return startPrice;}
-    public double getCurrentPrice() { return currentPrice;}
-    public LocalDateTime getStartTime() { return startTime;}
-    public LocalDateTime getEndTime() { return endTime;}
-
-    public String toFileString() {
-        return proId + "|" +
-                proName + "|" +
-                proType + "|" +
-                description + "|" +
-                status + "|" +
-                startPrice + "|" +
-                currentPrice + "|" +
-                startTime + "|" +
-                endTime + "|";
-    }
 }
