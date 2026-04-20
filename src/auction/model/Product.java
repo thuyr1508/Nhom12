@@ -70,6 +70,7 @@ public class Product {
     public void approve() {
         this.status = ProductStatus.APPROVED; //Đã duyệt
     }
+
     public void reject() {
         this.status = ProductStatus.REJECTED;
     }
@@ -90,4 +91,51 @@ public class Product {
         }
     }
 
+    //Gọi thuộc tính cơ bản
+    public String getProId() {return proId;}
+    public String getProName() {return proName;}
+    public String getProType() {return proType;}
+    public String getDescription() {return description;}
+    public ProductStatus getStatus() {return status;}
+
+    //Gọi thuộc tính cần thiết
+    public double getStartPrice() {return startPrice;}
+    public double getCurrentPrice() {return currentPrice;}
+    public LocalDateTime getStartTime() {return startTime;}
+    public LocalDateTime getEndTime() {return endTime;}
+
+    //Thay đổi thuộc tính sau khi lưu
+    public void setProName(String proName) {
+        this.proName = proName;
+    }
+    public void setProType(String proType) {
+        this.proType = proType;
+    }
+    public void setDescription(String description) {
+        this.description = description;
+    }
+    public void setStartPrice(double startPrice) {
+        this.startPrice = startPrice;
+    }
+
+    //Thuộc tính cần thiết cho đấu giá
+    public void setCurrentPrice(double currentPrice) {
+        this.currentPrice = currentPrice;
+    }
+    public void setEndTime(LocalDateTime endTime) {
+        this.endTime = endTime;
+    }
+
+    //Định dạng lưu thông tin vào file
+    public String toFileString() {
+        return proId + "|" +
+                proName + "|" +
+                proType + "|" +
+                description + "|" +
+                status + "|" +
+                startPrice + "|" +
+                currentPrice + "|" +
+                startTime + "|" +
+                endTime;
+    }
 }

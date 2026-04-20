@@ -2,6 +2,7 @@ package auction.repository;
 
 import auction.model.Product;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.io.*;
 
@@ -51,6 +52,75 @@ public class ProductRepository {
             e.printStackTrace();
         }
         return list;
+    }
+
+    //Update thông tin sau khi lưu file
+    // //Ghi đè file
+    public static void writeAllProducts(List<Product> products) {
+        try {
+            BufferedWriter writer = new BufferedWriter(new FileWriter(FILE_PATH, false));
+            for (Product p : products) {
+                writer.write(p.toFileString());
+                writer.newLine();
+            }
+
+            writer.close();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    //Tìm kiếm sản phẩm theo ID khi cập nhật thông tin
+    public static Product findById(String proId) {
+        List<Product> products = readAllProducts();
+
+        for (Product p : products) {
+            if (p.getProId().equals(proId)) {
+                return p;
+            }
+        }
+
+        return null;
+    }
+
+    //Cập nhật thông tin
+    public static void updateProductFlexible(
+            String proId,
+            String newProName,
+            String newProType,
+            String newDescription,
+            Double newStartPrice,
+            LocalDateTime newEndTime) {
+        List<Product> products = readAllProducts();
+
+        for (Product p : products) {
+            if (p.getProId().equals(proId)) {
+                //Cập nhật lại tên
+                if (newProName != null && !newProName.trim().isEmpty()) {
+                    p.setProName(newProName);
+                }
+                //Cập nhật lại kiểu
+                if (newProType != null && !newProType.trim().isEmpty()) {
+                    p.setProType(newProType);
+                }
+                //Cập nhật mô tả
+                if (newDescription != null && !newDescription.trim().isEmpty()) {
+                    p.setDescription(newDescription);
+                }
+                //Cập nhật giá khởi điểm
+                if (newStartPrice != null && newStartPrice > 0) {
+                    p.setStartPrice(newStartPrice);
+                }
+                if (newEndTime != null) {
+                    p.setEndTime(newEndTime);
+                }
+
+                break;
+            }
+        }
+
+        //Ghi đè lại file sau khi cập nhật
+        writeAllProducts(products);
     }
 
     //Chức năng tìm kiếm sản phẩm theo tên

@@ -36,6 +36,30 @@ public class ProductService {
         return ProductRepository.readAllProducts();
     }
 
+    //Cập nhật thông tin sản phẩm
+    public void updateProduct(
+            String proId,
+            String newProName,
+            String newProType,
+            String newDescription,
+            Double newStartPrice,
+            LocalDateTime newEndTime) {
+        Product product = ProductRepository.findById(proId);
+
+        if (product == null) {
+            throw new IllegalArgumentException("Không tìm thấy sản phẩm!");
+        }
+
+        //Xác định giá cập nhật
+        if (newStartPrice != null && newStartPrice <= 0) {
+            throw new IllegalArgumentException("Giá khởi điểm không hợp lệ!");
+        }
+
+        //Gọi sản phẩm sau cập nhật
+        ProductRepository.updateProductFlexible(
+                proId, newProName, newProType, newDescription, newStartPrice, newEndTime);
+    }
+
     //Tìm kiếm theo tên
     public List<Product> searchProducts(String keyword) {
         if (keyword == null || keyword.trim().isEmpty()) {
