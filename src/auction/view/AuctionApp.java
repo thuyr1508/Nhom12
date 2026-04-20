@@ -63,6 +63,7 @@ public class AuctionApp extends Application {
             boolean success = userController.login(txtLoginInfo.getText().trim(), txtPass.getText());
             if (success) {
                 showAlert("Thông báo", "Đăng nhập thành công vào hệ thống đấu giá!");
+                showMainDashboard();
             } else {
                 showAlert("Lỗi", "Sai tên đăng nhập/CCCD hoặc mật khẩu!");
             }
@@ -254,7 +255,18 @@ public class AuctionApp extends Application {
         alert.setContentText(content);
         alert.showAndWait();
     }
+    public void showMainDashboard() {
+        // Gọi giao diện từ file MainDashboardView (file mới bạn sẽ tạo)
+        MainDashboardView dashboardView = new MainDashboardView();
 
+        // Tạo Scene mới
+        Scene dashboardScene = new Scene(dashboardView.getRoot(), 1000, 700);
+
+        // Chuyển màn hình
+        this.stage.setTitle("Trang Chủ - Hệ Thống Đấu Giá");
+        this.stage.setScene(dashboardScene);
+        this.stage.centerOnScreen();
+    }
     public static void main(String[] args) {
         launch(args);
     }
