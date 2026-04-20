@@ -30,3 +30,8 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Bỏ qua file iml khi up lên github
+.iml
+
+.idea/
