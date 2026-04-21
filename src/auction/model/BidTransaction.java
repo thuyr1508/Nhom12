@@ -9,7 +9,8 @@ public class BidTransaction {
     private double amount; // số tiền bid
     private LocalDateTime time; // thời gian bid
 
-    public BidTransaction(String bidderId, double amount, LocalDateTime time) {
+    public BidTransaction(String productId, String bidderId, double amount, LocalDateTime time) {
+        this.productId = productId;
         this.bidderId = bidderId;
         this.amount = amount;
         this.time = time;
