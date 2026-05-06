@@ -2,57 +2,56 @@ package auction.controller;
 
 import auction.dto.*;
 import auction.model.Product;
-import auction.service.AuctionService;
 import auction.service.BidService;
+import auction.repository.ProductRepository;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/auction")
-
+@RequestMapping("/api/bid")
 public class AuctionController {
 
-    // service xử lý logic phiên đấu
-    private final AuctionService auctionService;
+    private final BidService bidService; // xử lý logic đặt giá
+    private final ProductRepository productRepository; // lấy sản phẩm từ DB
 
-    // service xử lý bid
-    private final BidService bidService;
-
-    public AuctionController(AuctionService auctionService, BidService bidService) {
-        this.auctionService = auctionService;
+    public AuctionController(BidService bidService,
+                             ProductRepository productRepository) {
         this.bidService = bidService;
+        this.productRepository = productRepository;
     }
 
-    // BẮT ĐẦU PHIÊN
-    @PostMapping("/start")
-    public ApiResponse<Void> startAuction() {
-        auctionService.startAuction();
-        return new ApiResponse<>("success", "Auction started successfully", null);
-    }
+    // BID 1 SẢN PHẨM
+    @PostMapping
+    public ApiResponse<BidResult> placeBid(@RequestBody BidRequest request) {
+        // VALIDATE REQUEST
+        // kiểm tra productId có tồn tại không
+        if (request.getProductId() == null || request.getProductId().isEmpty()) {
+            throw new RuntimeException("ProductId is required!");
+        }
 
-    // LẤY PRODUCT HIỆN TẠI
-    @GetMapping("/current-product")
-    public ApiResponse<Product> getCurrentProduct() {
-        Product product = auctionService.getCurrentProduct();
-        return new ApiResponse<>("success", "Current product fetched", product);
-    }
+        // kiểm tra bidderId có tồn tại không
+        if (request.getBidderId() == null || request.getBidderId().isEmpty()) {
+            throw new RuntimeException("BidderId is required!");
+        }
 
-    // BID
-    @PostMapping("/bid")
-    public ApiResponse<Void> placeBid(@RequestBody BidRequest request) {
+        // kiểm tra số tiền hợp lệ (> 0)
+        if (request.getAmount() <= 0) {
+            throw new RuntimeException("Invalid bid amount!");
+        }
 
-        // lấy sản phẩm hiện tại
-        Product product = auctionService.getCurrentProduct();
+        // tìm sản phẩm theo ID
+        Product product = productRepository.findById(request.getProductId());
+        if (product == null) {
+            throw new RuntimeException("Product not found!");
+        }
 
-        // gọi service xử lý bid
-        bidService.placeBid(product, request.getBidderId(), request.getAmount());
+        // gọi service để xử lý logic đấu giá
+        BidResult result = bidService.placeBid(
+                product,
+                request.getBidderId(),
+                request.getAmount()
+        );
 
-        return new ApiResponse<>("success", "Bid placed successfully", null);
-    }
-
-    // SẢN PHẨM TIẾP THEO
-    @PostMapping("/next")
-    public ApiResponse<Void> nextProduct() {
-        auctionService.nextProduct();
-        return new ApiResponse<>("success", "Moved to next product", null);
+        // trả về kết quả cho client
+        return new ApiResponse<>("success", "Bid placed successfully", result);
     }
 }

@@ -2,9 +2,11 @@ package auction.model;
 
 // trạng thái
 public enum AuctionStatus {
-    OPEN, // vừa tạo
-    RUNNING, // đang đấu giá
+    PENDING, // chờ admin duyệt
+    APPROVED, // đã duyệt, chờ lên sàn
+    ACTIVE, // đang đấu giá
     FINISHED, // đã kết thúc
-    PAID, // đã thanh toán
-    CANCELED // bị hủy
+    PAID, // người thắng đã thanh toán
+    CANCELED, // bị hủy
+    REJECTED // admin từ chối
 }

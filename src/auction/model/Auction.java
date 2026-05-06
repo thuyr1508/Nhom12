@@ -5,18 +5,27 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 public class Auction {
+    // thông tin cơ bản
     private String id; // mã phiên đấu giá
     private double currentPrice; // giá hiện tại
     private String highestBidder; // người bid cao nhất
+    // thời gian
+    private LocalDateTime startTime; // thời gian bắt đầu
     private LocalDateTime endTime; // thời gian kết thúc
+    // trạng thái
     private AuctionStatus status; // trạng thái
-    private List<BidTransaction> bidHistory; // lịch sử bid
+    // lịch sử đấu giá
+    private List<BidTransaction> bidHistory; // lưu tất cả các lần bid
 
-    public Auction(String id, double currentPrice, LocalDateTime endTime) {
+    public Auction(String id,
+                   double currentPrice,
+                   LocalDateTime startTime,
+                   LocalDateTime endTime) {
         this.id = id;
         this.currentPrice = currentPrice;
+        this.startTime = startTime;
         this.endTime = endTime;
-        this.status = AuctionStatus.RUNNING; // mặc định đang chạy
+        this.status = AuctionStatus.PENDING; // mặc định khi tạo, chờ duyệt
         this.bidHistory = new ArrayList<>();
     }
 
@@ -30,6 +39,9 @@ public class Auction {
     public String getHighestBidder() {
         return highestBidder;
     }
+    public LocalDateTime getStartTime() {
+        return startTime;
+    }
     public LocalDateTime getEndTime() {
         return endTime;
     }
@@ -37,7 +49,7 @@ public class Auction {
         return status;
     }
     public List<BidTransaction> getBidHistory() {
-        return bidHistory;
+        return Collections.unmodifiableList(bidHistory); // trả về list chỉ đọc, tránh bị sửa
     }
 
     // setter
@@ -46,9 +58,6 @@ public class Auction {
     }
     public void setHighestBidder(String highestBidder) {
         this.highestBidder = highestBidder;
-    }
-    public void setEndTime(LocalDateTime endTime) {
-        this.endTime = endTime;
     }
     public void setStatus(AuctionStatus status) {
         this.status = status;
@@ -64,8 +73,9 @@ public class Auction {
                 java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
         return "Auction ID: " + id +
                 " | Price: " + currentPrice +
-                " | Winner: " + highestBidder +
-                " | End Time: " + endTime.format(formatter) +
+                " | Winner: " + (highestBidder == null ? "None" : highestBidder) + // khi chưa ai bid trả về None
+                " | Start: " + startTime.format(formatter) +
+                " | End: " + endTime.format(formatter) +
                 " | Status: " + status;
     }
 }

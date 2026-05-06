@@ -32,12 +32,11 @@ public class BidService {
 
     // ĐẶT BID
     public BidResult placeBid(Product product, String bidderId, double amount) {
+        // check sản phẩm
+        if (product == null) {
+            throw new ActiveProductNotFoundException();
+        }
         synchronized (product) {
-            // check sản phẩm
-            if (product == null) {
-                throw new ActiveProductNotFoundException();
-            }
-
             // update trạng thái
             product.updateStatus();
 
@@ -48,6 +47,9 @@ public class BidService {
 
             // check chưa mở
             if (product.getStatus() != ProductStatus.OPEN) {
+                throw new ProductNotActiveException(product.getProId());
+            }
+            if (LocalDateTime.now().isBefore(product.getStartTime())) {
                 throw new ProductNotActiveException(product.getProId());
             }
 
