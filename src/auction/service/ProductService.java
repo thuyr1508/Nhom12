@@ -9,6 +9,7 @@ import java.util.List;
 public class ProductService {
 
     //Hàm để Gui gọi
+    //Thêm sản phẩm
     public void createProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime) {
 
         //Xác thực dữ liệu
@@ -29,6 +30,29 @@ public class ProductService {
 
         //Lưu file
         ProductRepository.saveProduct(product);
+    }
+
+    //Xóa sản phẩm
+    public void deleteProduct(String proId) {
+        // Kiểm tra ID hợp lệ
+        if (proId == null || proId.trim().isEmpty()) {
+            throw new IllegalArgumentException("ID sản phẩm không hợp lệ!");
+        }
+
+        //Kiểm tra tồn tại
+        Product product = ProductRepository.findById(proId);
+        if (product == null) {
+            throw new IllegalArgumentException("Không tìm thấy sản phẩm!");
+        }
+
+        //Đọc danh sách sản phẩm
+        List<Product> products = ProductRepository.readAllProducts();
+
+        //Xóa sản phẩm
+        products.removeIf(p -> p.getProId().equals(proId));
+
+        //Ghi đè file
+        ProductRepository.writeAllProducts(products);
     }
 
     //Lấy danh sách sản phẩm
