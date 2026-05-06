@@ -1,6 +1,9 @@
 package auction.controller;
 
 import auction.dto.*;
+import auction.exception.InvalidBidAmountException;
+import auction.exception.InvalidRequestException;
+import auction.exception.ProductNotFoundException;
 import auction.model.Product;
 import auction.service.BidService;
 import auction.repository.ProductRepository;
@@ -25,23 +28,23 @@ public class AuctionController {
         // VALIDATE REQUEST
         // kiểm tra productId có tồn tại không
         if (request.getProductId() == null || request.getProductId().isEmpty()) {
-            throw new RuntimeException("ProductId is required!");
+            throw new InvalidRequestException("ProductId is required!");
         }
 
         // kiểm tra bidderId có tồn tại không
         if (request.getBidderId() == null || request.getBidderId().isEmpty()) {
-            throw new RuntimeException("BidderId is required!");
+            throw new InvalidRequestException("BidderId is required!");
         }
 
         // kiểm tra số tiền hợp lệ (> 0)
         if (request.getAmount() <= 0) {
-            throw new RuntimeException("Invalid bid amount!");
+            throw new InvalidBidAmountException();
         }
 
         // tìm sản phẩm theo ID
         Product product = productRepository.findById(request.getProductId());
         if (product == null) {
-            throw new RuntimeException("Product not found!");
+            throw new ProductNotFoundException();
         }
 
         // gọi service để xử lý logic đấu giá

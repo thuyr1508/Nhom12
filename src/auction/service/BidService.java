@@ -34,7 +34,7 @@ public class BidService {
     public BidResult placeBid(Product product, String bidderId, double amount) {
         // check sản phẩm
         if (product == null) {
-            throw new ActiveProductNotFoundException();
+            throw new ProductNotFoundException();
         }
         synchronized (product) {
             // update trạng thái
