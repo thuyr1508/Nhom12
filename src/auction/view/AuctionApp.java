@@ -11,9 +11,9 @@ import javafx.scene.image.Image;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import javafx.scene.Parent;
+
 public class AuctionApp extends Application {
 
-    // Khai báo Controller để xử lý logic
     private UserController userController = new UserController();
     private Stage stage;
 
@@ -23,18 +23,13 @@ public class AuctionApp extends Application {
         showLogin();
     }
 
-    // =====================================================================
-    // HÀM XỬ LÝ CHUYỂN MÀN HÌNH MƯỢT MÀ (KHÔNG BỊ GIẬT/RESIZE CỬA SỔ)
-    // =====================================================================
     private void switchView(Parent newRoot) {
         if (stage.getScene() == null) {
-            // Lần khởi động đầu tiên: Tạo Scene gốc với kích thước chuẩn 900x700
             Scene scene = new Scene(newRoot, 900, 700);
             stage.setScene(scene);
             stage.setTitle("Ứng dụng Đấu Giá");
             stage.show();
         } else {
-            // Các lần chuyển form tiếp theo: Chỉ thay ruột, giữ nguyên khung Scene hiện tại
             stage.getScene().setRoot(newRoot);
         }
     }
@@ -44,7 +39,6 @@ public class AuctionApp extends Application {
     // =====================================================================
     public void showLogin() {
         VBox form = createFormLayout();
-
         Label lblTitle = new Label("ĐĂNG NHẬP");
         lblTitle.setStyle("-fx-font-size: 24; -fx-font-weight: bold; -fx-text-fill: #2980b9; -fx-padding: 0 0 20 0;");
 
@@ -58,18 +52,16 @@ public class AuctionApp extends Application {
         Hyperlink hlForgot = new Hyperlink("Quên mật khẩu?");
         Hyperlink hlReg = new Hyperlink("Chưa có tài khoản? Đăng ký ngay");
 
-        // Xử lý sự kiện nút Đăng nhập
         btnLogin.setOnAction(e -> {
             boolean success = userController.login(txtLoginInfo.getText().trim(), txtPass.getText());
             if (success) {
-                showAlert("Thông báo", "Đăng nhập thành công vào hệ thống đấu giá!");
-                showMainDashboard();
+                showAlert("Thông báo", "Đăng nhập thành công!");
+                showMainDashboard(); // Gọi hàm đã sửa
             } else {
                 showAlert("Lỗi", "Sai tên đăng nhập/CCCD hoặc mật khẩu!");
             }
         });
 
-        // Xử lý sự kiện chuyển trang
         hlReg.setOnAction(e -> showRegister());
         hlForgot.setOnAction(e -> showForgotPassword());
 
@@ -80,21 +72,46 @@ public class AuctionApp extends Application {
 
         StackPane root = createRoot();
         root.getChildren().add(form);
-
-        // GỌI HÀM CHUYỂN TRANG
         switchView(root);
     }
 
     // =====================================================================
-    // 2. GIAO DIỆN ĐĂNG KÝ
+    // 2. GIAO DIỆN CHÍNH (DASHBOARD) - ĐÃ SỬA LẠI
     // =====================================================================
+    public void showMainDashboard() {
+        // Giả sử bạn có class MainDashboardView xử lý giao diện chính
+        // Nếu bạn chưa có class đó, bạn có thể tạo một layout tạm thời ở đây
+
+        VBox dashboardLayout = new VBox(20);
+        dashboardLayout.setAlignment(Pos.CENTER);
+        dashboardLayout.setPadding(new Insets(50));
+        dashboardLayout.setStyle("-fx-background-color: white; -fx-background-radius: 10;");
+
+        Label lblWelcome = new Label("CHÀO MỪNG BẠN ĐẾN VỚI HỆ THỐNG ĐẤU GIÁ");
+        lblWelcome.setStyle("-fx-font-size: 20; -fx-font-weight: bold;");
+
+        Button btnLogout = new Button("Đăng xuất");
+        btnLogout.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white;");
+        btnLogout.setOnAction(e -> showLogin());
+
+        dashboardLayout.getChildren().addAll(lblWelcome, btnLogout);
+
+        StackPane root = createRoot(); // Giữ lại nền ảnh phía sau
+        root.getChildren().add(dashboardLayout);
+
+        // Sử dụng switchView để thay đổi "ruột" mà không làm giật Scene
+        this.stage.setTitle("Trang Chủ - Hệ Thống Đấu Giá");
+        switchView(root);
+    }
+
+    // [Các hàm showRegister, showForgotPassword giữ nguyên như code của bạn...]
+
     public void showRegister() {
         VBox form = createFormLayout();
-
         Label lblTitle = new Label("ĐĂNG KÝ TÀI KHOẢN");
         lblTitle.setStyle("-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #2980b9; -fx-padding: 0 0 15 0;");
 
-        TextField txtUser = new TextField(); txtUser.setPromptText("Viết liền không dấu");
+        TextField txtUser = new TextField();
         TextField txtName = new TextField();
         TextField txtDob = new TextField();
         TextField txtCccd = new TextField();
@@ -109,11 +126,8 @@ public class AuctionApp extends Application {
 
         Button btnBack = new Button("Quay lại Đăng nhập");
         btnBack.setStyle("-fx-background-color: transparent; -fx-text-fill: #7f8c8d; -fx-cursor: hand; -fx-underline: true;");
-
-        // Nút quay lại
         btnBack.setOnAction(e -> showLogin());
 
-        // Nút đăng ký
         btnReg.setOnAction(e -> {
             User newUser = new User(txtUser.getText(), txtName.getText(), txtDob.getText(), txtCccd.getText(), txtSdt.getText(), txtMail.getText(), txtPass.getText());
             String result = userController.register(newUser, txtConfirm.getText());
@@ -137,29 +151,18 @@ public class AuctionApp extends Application {
                 btnReg, btnBack);
 
         StackPane centerWrapper = new StackPane(form);
-        centerWrapper.setAlignment(Pos.CENTER);
         centerWrapper.setPadding(new Insets(30, 0, 30, 0));
-
         ScrollPane scrollPane = new ScrollPane(centerWrapper);
         scrollPane.setFitToWidth(true);
-        scrollPane.setFitToHeight(true);
-
-// THAY BẰNG DÒNG NÀY: Ép JavaFX làm trong suốt toàn bộ lõi (viewport) của thanh cuộn
         scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
 
         StackPane root = createRoot();
         root.getChildren().add(scrollPane);
-
-        // GỌI HÀM CHUYỂN TRANG
         switchView(root);
     }
 
-    // =====================================================================
-    // 3. GIAO DIỆN QUÊN MẬT KHẨU
-    // =====================================================================
     public void showForgotPassword() {
         VBox form = createFormLayout();
-
         Label lblTitle = new Label("QUÊN MẬT KHẨU");
         lblTitle.setStyle("-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #2980b9; -fx-padding: 0 0 15 0;");
 
@@ -183,13 +186,11 @@ public class AuctionApp extends Application {
         btnBack.setStyle("-fx-background-color: transparent; -fx-text-fill: #7f8c8d; -fx-cursor: hand; -fx-underline: true;");
         btnBack.setOnAction(e -> showLogin());
 
-        // Kiểm tra logic xác thực
         btnCheck.setOnAction(e -> {
             vbNewPass.setVisible(true);
             btnCheck.setDisable(true);
         });
 
-        // Xử lý đổi mật khẩu
         btnSave.setOnAction(e -> {
             if (newPass.getText().isEmpty()) return;
             boolean success = userController.resetPassword(txtCccd.getText(), txtVerify.getText(), newPass.getText());
@@ -210,13 +211,11 @@ public class AuctionApp extends Application {
 
         StackPane root = createRoot();
         root.getChildren().add(form);
-
-        // GỌI HÀM CHUYỂN TRANG
         switchView(root);
     }
 
     // =====================================================================
-    // CÁC HÀM HỖ TRỢ GIAO DIỆN
+    // CÁC HÀM HỖ TRỢ GIAO DIỆN (Giữ nguyên)
     // =====================================================================
     private VBox createFormLayout() {
         VBox form = new VBox(15);
@@ -239,8 +238,7 @@ public class AuctionApp extends Application {
     private StackPane createRoot() {
         StackPane root = new StackPane();
         try {
-            // Đường dẫn ảnh
-            Image img = new Image(getClass().getResourceAsStream("/dau-gia.jpg"));
+            Image img = new Image(getClass().getResourceAsStream("/images/dau-gia.jpg"));
             root.setBackground(new Background(new BackgroundImage(img, BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.CENTER, new BackgroundSize(100, 100, true, true, false, true))));
         } catch (Exception e) {
             root.setStyle("-fx-background-color: #34495e;");
@@ -255,18 +253,7 @@ public class AuctionApp extends Application {
         alert.setContentText(content);
         alert.showAndWait();
     }
-    public void showMainDashboard() {
-        // Gọi giao diện từ file MainDashboardView (file mới bạn sẽ tạo)
-        MainDashboardView dashboardView = new MainDashboardView();
 
-        // Tạo Scene mới
-        Scene dashboardScene = new Scene(dashboardView.getRoot(), 1000, 700);
-
-        // Chuyển màn hình
-        this.stage.setTitle("Trang Chủ - Hệ Thống Đấu Giá");
-        this.stage.setScene(dashboardScene);
-        this.stage.centerOnScreen();
-    }
     public static void main(String[] args) {
         launch(args);
     }

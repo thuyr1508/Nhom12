@@ -7,24 +7,19 @@ import auction.exception.ProductNotFoundException;
 import auction.model.Product;
 import auction.service.BidService;
 import auction.repository.ProductRepository;
-import org.springframework.web.bind.annotation.*;
 
-@RestController
-@RequestMapping("/api/bid")
+
 public class AuctionController {
 
     private final BidService bidService; // xử lý logic đặt giá
     private final ProductRepository productRepository; // lấy sản phẩm từ DB
 
-    public AuctionController(BidService bidService,
-                             ProductRepository productRepository) {
+    public AuctionController(BidService bidService, ProductRepository productRepository) {
         this.bidService = bidService;
         this.productRepository = productRepository;
     }
 
-    // BID 1 SẢN PHẨM
-    @PostMapping
-    public ApiResponse<BidResult> placeBid(@RequestBody BidRequest request) {
+    public ApiResponse<BidResult> placeBid(BidRequest request) {
         // VALIDATE REQUEST
         // kiểm tra productId có tồn tại không
         if (request.getProductId() == null || request.getProductId().isEmpty()) {
