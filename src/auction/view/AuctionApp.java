@@ -12,7 +12,6 @@ import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import javafx.scene.Parent;
 
-
 import auction.repository.*;
 import auction.service.*;
 import auction.event.*;
@@ -83,9 +82,6 @@ public class AuctionApp extends Application {
         Hyperlink hlForgot = new Hyperlink("Quên mật khẩu?");
         Hyperlink hlReg = new Hyperlink("Chưa có tài khoản? Đăng ký ngay");
 
-        // ==============================================================
-        // ĐOẠN CODE BẠN VỪA HỎI ĐƯỢC ĐẶT VÀO ĐÂY LÀ CHUẨN NHẤT
-        // ==============================================================
         btnLogin.setOnAction(e -> {
             String username = txtLoginInfo.getText().trim();
             String password = txtPass.getText();
@@ -106,14 +102,27 @@ public class AuctionApp extends Application {
             boolean success = userController.login(username, password);
 
             if (success) {
+                // ========================================================
+                // FIX LỖI: ÉP HỆ THỐNG ĐỌC LẠI FILE ĐỂ CẬP NHẬT NICK MỚI TỪ Ổ CỨNG VÀO RAM
+                // ========================================================
+                userRepo.loadUsers();
+
                 // Lấy User từ DB lên
                 currentUser = userRepo.findByUsername(username);
+
+                // KIỂM TRA: NẾU TÀI KHOẢN BỊ KHÓA THÌ ĐUỔI RA NGOÀI
+                if (currentUser != null && !currentUser.isActive()) {
+                    showAlert("Tài khoản bị khóa", "Tài khoản của bạn đã bị Admin khóa do vi phạm chính sách!");
+                    currentUser = null; // Hủy phiên đăng nhập
+                    return; // Dừng luôn, không cho vào Dashboard
+                }
+
                 showAlert("Thông báo", "Đăng nhập thành công!");
                 showMainDashboard();
             } else {
                 showAlert("Lỗi", "Sai tên đăng nhập/CCCD hoặc mật khẩu!");
             }
-        });        // ==============================================================
+        });
 
         hlReg.setOnAction(e -> showRegister());
         hlForgot.setOnAction(e -> showForgotPassword());
@@ -176,14 +185,6 @@ public class AuctionApp extends Application {
         btnAddProduct.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-cursor: hand; -fx-font-weight: bold;");
         btnAddProduct.setOnAction(e -> showAddProductDialog());
 
-        // ==========================================
-        // PHÂN QUYỀN: ẨN NÚT NẾU LÀ ADMIN
-        // ==========================================
-        if (currentUser instanceof auction.model.Admin) {
-            btnAddProduct.setVisible(false);
-            btnAddProduct.setManaged(false); // Không chiếm diện tích trên Header
-        }
-
         Button btnLogout = new Button("Đăng xuất");
         btnLogout.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-cursor: hand; -fx-font-weight: bold;");
         btnLogout.setOnAction(e -> {
@@ -192,7 +193,22 @@ public class AuctionApp extends Application {
             showLogin();
         });
 
-        header.getChildren().addAll(lblWelcome, spacer, clockBox, btnAddProduct, btnLogout);
+        // ==========================================
+        // PHÂN QUYỀN: ẨN NÚT NẾU LÀ ADMIN, HIỆN NÚT QUẢN LÝ TÀI KHOẢN
+        // ==========================================
+        if (currentUser instanceof auction.model.Admin) {
+            btnAddProduct.setVisible(false);
+            btnAddProduct.setManaged(false); // Không chiếm diện tích trên Header
+
+            Button btnManageUsers = new Button("👥 Quản lý Tài Khoản");
+            btnManageUsers.setStyle("-fx-background-color: #8e44ad; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+            btnManageUsers.setOnAction(e -> showUserManagement());
+
+            header.getChildren().addAll(lblWelcome, spacer, clockBox, btnManageUsers, btnLogout);
+        } else {
+            header.getChildren().addAll(lblWelcome, spacer, clockBox, btnAddProduct, btnLogout);
+        }
+
         dashboardLayout.setTop(header);
 
         // --- SIDEBAR BÊN TRÁI (BỘ LỌC TRẠNG THÁI) ---
@@ -264,7 +280,7 @@ public class AuctionApp extends Application {
         loadCards.accept("ALL");
 
         StackPane root = new StackPane(dashboardLayout);
-        this.stage.setTitle("Sàn Giao Dịch");
+        this.stage.setTitle("Sàn Giao Dịch - INNOVATION FIVE");
         switchView(root);
     }
 
@@ -310,7 +326,8 @@ public class AuctionApp extends Application {
         lblName.setWrapText(true);
         lblName.setMaxHeight(40);
 
-        Label lblStatus = new Label("Trạng thái: " + product.getStatus().getVietnamese());
+        // Do bạn dùng class enum của nhóm, ta sẽ in trực tiếp tên Enum ra nếu nhóm chưa có hàm getVietnamese()
+        Label lblStatus = new Label("Trạng thái: " + product.getStatus());
         if (product.getStatus() == auction.mode.ProductStatus.OPEN) {
             lblStatus.setStyle("-fx-text-fill: #2980b9; -fx-font-weight: bold;");
         } else if (product.getStatus() == auction.mode.ProductStatus.CLOSED) {
@@ -359,7 +376,7 @@ public class AuctionApp extends Application {
             btnDetail.setDisable(true); // Đã duyệt nhưng chưa tới giờ -> Khóa nút chờ đợi
 
         } else if (product.getStatus() == auction.mode.ProductStatus.CLOSED || product.getStatus() == auction.mode.ProductStatus.REJECTED) {
-            btnDetail.setText("Đã kết thúc");
+            btnDetail.setText("Xem Chi Tiết / Đã Kết Thúc");
             btnDetail.setStyle("-fx-background-color: #7f8c8d; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
             btnDetail.setOnAction(e -> showAuctionRoom(product)); // Cho vào xem kết quả
 
@@ -370,42 +387,42 @@ public class AuctionApp extends Application {
             btnDetail.setOnAction(e -> showAuctionRoom(product));
         }
 
-        // 2. KIỂM TRA QUYỀN ADMIN
+// 2. KIỂM TRA QUYỀN ADMIN
         if (currentUser instanceof auction.model.Admin) {
-            auction.model.Admin admin = (auction.model.Admin) currentUser; // Ép kiểu sang Admin để gọi hàm
+            auction.model.Admin admin = (auction.model.Admin) currentUser;
 
             if (product.getStatus() == auction.mode.ProductStatus.PENDING) {
-                // Thẻ đang chờ duyệt -> Admin thấy [Duyệt] và [Từ chối & Xóa]
+                // Thẻ đang chờ duyệt -> Admin thấy [Duyệt] và [Từ chối]
                 Button btnApprove = new Button("✔ Duyệt");
                 btnApprove.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
                 HBox.setHgrow(btnApprove, Priority.ALWAYS);
 
-                Button btnReject = new Button("✖ Từ chối & Xóa");
+                Button btnReject = new Button("✖ Từ chối");
                 btnReject.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
                 HBox.setHgrow(btnReject, Priority.ALWAYS);
 
                 btnApprove.setOnAction(e -> {
-                    admin.approveProducts(product.getProId()); // Gọi hàm duyệt của Admin
-                    showMainDashboard(); // Refresh lại trang
+                    admin.approveProducts(product.getProId());
+                    showMainDashboard();
                 });
 
                 btnReject.setOnAction(e -> {
-                    admin.deleteProduct(product.getProId()); // Gọi hàm xóa của Admin
+                    admin.rejectProduct(product.getProId()); // Từ chối
                     showMainDashboard();
                 });
 
                 actionBox.getChildren().addAll(btnApprove, btnReject);
 
-            } else if (product.getStatus() == auction.mode.ProductStatus.CLOSED) {
-                // Thẻ đã kết thúc -> Admin thấy nút [Xóa phiên]
-                Button btnDelete = new Button("🗑 Xóa phiên đã kết thúc");
+            } else if (product.getStatus() == auction.mode.ProductStatus.CLOSED || product.getStatus() == auction.mode.ProductStatus.REJECTED) {
+                // KHÔI PHỤC QUYỀN XÓA: Thẻ đã kết thúc hoặc bị từ chối -> Admin thấy nút [Xóa phiên]
+                Button btnDelete = new Button("🗑 Xóa phiên");
                 btnDelete.setStyle("-fx-background-color: #c0392b; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
                 btnDelete.setMaxWidth(Double.MAX_VALUE);
                 HBox.setHgrow(btnDelete, Priority.ALWAYS);
 
                 btnDelete.setOnAction(e -> {
                     admin.deleteProduct(product.getProId()); // Xóa vĩnh viễn khỏi file txt
-                    showMainDashboard();
+                    showMainDashboard(); // Refresh lại trang
                 });
 
                 actionBox.getChildren().add(btnDelete);
@@ -423,6 +440,7 @@ public class AuctionApp extends Application {
         card.getChildren().addAll(imageView, content);
         return card;
     }
+
     // =====================================================================
     // GIAO DIỆN PHÒNG ĐẤU GIÁ (AUCTION ROOM)
     // =====================================================================
@@ -503,6 +521,22 @@ public class AuctionApp extends Application {
         lblMessage.setAlignment(Pos.CENTER);
         lblMessage.setStyle("-fx-font-size: 14; -fx-font-weight: bold;");
 
+        // ========================================================
+        // CHỐNG "NGÁO GIÁ": KHÓA QUYỀN ADMIN VÀ CHỦ SẢN PHẨM
+        // ========================================================
+        if (currentUser instanceof auction.model.Admin) {
+            btnBid.setDisable(true);
+            txtBidAmount.setDisable(true);
+            lblMessage.setText("⚠️ Quản trị viên (Admin) không được phép tham gia đấu giá!");
+            lblMessage.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
+        } else if (product.getSellerId() != null && product.getSellerId().equals(currentUser.getUserId())) {
+            btnBid.setDisable(true);
+            txtBidAmount.setDisable(true);
+            lblMessage.setText("⚠️ Bạn không thể tự đẩy giá cho sản phẩm do chính mình đăng!");
+            lblMessage.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
+        }
+        // ========================================================
+
         rightPanel.getChildren().addAll(lblCurrentPriceTitle, lblCurrentPrice, txtBidAmount, btnBid, lblMessage);
 
         Button btnBack = new Button("← Quay lại Sàn Đấu Giá");
@@ -578,14 +612,13 @@ public class AuctionApp extends Application {
 
                 auction.dto.ApiResponse<auction.dto.BidResult> response = AuctionApp.auctionController.placeBid(request);
 
-
                 if ("success".equals(response.getStatus())) {
                     lblMessage.setText("🎉 Đặt giá thành công!");
                     lblMessage.setStyle("-fx-text-fill: #27ae60;");
                     txtBidAmount.clear();
 
                     // =========================================================
-                    // FIX LỖI: ÉP LƯU GIÁ MỚI XUỐNG FILE NGAY LẬP TỨC
+                    // ÉP LƯU GIÁ MỚI XUỐNG FILE NGAY LẬP TỨC
                     // =========================================================
                     product.setCurrentPrice(amount); // 1. Cập nhật trên RAM thẻ hiện tại
 
@@ -908,13 +941,10 @@ public class AuctionApp extends Application {
                 // ========================================================
 
                 String path = selectedImagePath[0]; // Vẫn bắt đường dẫn ảnh trên UI
+                String sellerId = currentUser.getUserId(); // Lấy ID chủ sở hữu sản phẩm
 
-                // TODO: KHI NÀO BACKEND LÀM XONG, HÃY MỞ COMMENT DÒNG DƯỚI ĐỂ TRUYỀN ẢNH XUỐNG
-                // AuctionApp.productService.createProduct(name, type, desc, price, startTime, endTime, path);
-
-                // DÙNG TẠM HÀM CŨ NÀY ĐỂ APP KHÔNG BỊ LỖI (Bỏ tham số path đi)
-                AuctionApp.productService.createProduct(name, type, desc, price, startTime, endTime);
-
+                // Đã cập nhật xong Backend, gọi thẳng hàm full 8 tham số!
+                AuctionApp.productService.createProduct(name, type, desc, price, startTime, endTime, path, sellerId);
                 java.time.format.DateTimeFormatter formatTime = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
                 showAlert("Thành công", "Đã thêm sản phẩm thành công!\nPhiên đấu giá sẽ mở lúc: " + startTime.format(formatTime));
                 dialogStage.close();
@@ -947,6 +977,75 @@ public class AuctionApp extends Application {
         Scene scene = new Scene(vbox, 480, 780);
         dialogStage.setScene(scene);
         dialogStage.show();
+    }
+
+    // =====================================================================
+    // GIAO DIỆN QUẢN LÝ TÀI KHOẢN (DÀNH RIÊNG CHO ADMIN)
+    // =====================================================================
+    public void showUserManagement() {
+        BorderPane layout = new BorderPane();
+        layout.setPadding(new Insets(20));
+        layout.setStyle("-fx-background-color: #f4f6f7;");
+
+        HBox header = new HBox(20);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Button btnBack = new Button("← Quay lại");
+        btnBack.setStyle("-fx-background-color: #bdc3c7; -fx-text-fill: #2c3e50; -fx-font-weight: bold; -fx-cursor: hand;");
+        btnBack.setOnAction(e -> showMainDashboard());
+
+        Label lblTitle = new Label("QUẢN LÝ TÀI KHOẢN NGƯỜI DÙNG");
+        lblTitle.setStyle("-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        header.getChildren().addAll(btnBack, lblTitle);
+        layout.setTop(header);
+        BorderPane.setMargin(header, new Insets(0, 0, 20, 0));
+
+        VBox listUsers = new VBox(10);
+        java.util.List<User> allUsers = userRepo.getAllUsers();
+
+        for (User u : allUsers) {
+            // Không tự hiển thị bản thân (Admin) để tránh tự tay khóa nhầm nick của mình
+            if (u.getUsername().equals(currentUser.getUsername())) continue;
+
+            HBox row = new HBox(15);
+            row.setPadding(new Insets(15));
+            row.setStyle("-fx-background-color: white; -fx-background-radius: 5; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 0);");
+            row.setAlignment(Pos.CENTER_LEFT);
+
+            VBox info = new VBox(5);
+            Label lblName = new Label(u.getFullName() + " (@" + u.getUsername() + ")");
+            lblName.setStyle("-fx-font-weight: bold; -fx-font-size: 16;");
+            Label lblContact = new Label("Email: " + u.getEmail() + " | SĐT: " + u.getPhone() + " | Role: " + (u instanceof auction.model.Admin ? "ADMIN" : "USER"));
+            lblContact.setStyle("-fx-text-fill: #7f8c8d;");
+            info.getChildren().addAll(lblName, lblContact);
+
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+
+            Label lblStatus = new Label(u.isActive() ? "Đang hoạt động" : "Đã bị khóa");
+            lblStatus.setStyle(u.isActive() ? "-fx-text-fill: #27ae60; -fx-font-weight: bold;" : "-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
+
+            Button btnAction = new Button(u.isActive() ? "🔒 Khóa tài khoản" : "🔓 Mở khóa");
+            btnAction.setStyle(u.isActive() ? "-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-cursor: hand;" : "-fx-background-color: #27ae60; -fx-text-fill: white; -fx-cursor: hand;");
+
+            // Xử lý sự kiện Khóa/Mở khóa và lưu đè xuống file users.txt
+            btnAction.setOnAction(e -> {
+                u.setActive(!u.isActive());
+                userRepo.saveUsers(allUsers);
+                showUserManagement(); // Cập nhật lại UI sau khi bấm
+            });
+
+            row.getChildren().addAll(info, spacer, lblStatus, btnAction);
+            listUsers.getChildren().add(row);
+        }
+
+        ScrollPane scrollPane = new ScrollPane(listUsers);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent;");
+        layout.setCenter(scrollPane);
+
+        StackPane root = new StackPane(layout);
+        this.stage.setTitle("Quản Lý Người Dùng - INNOVATION FIVE");
+        switchView(root);
     }
 
     // =====================================================================

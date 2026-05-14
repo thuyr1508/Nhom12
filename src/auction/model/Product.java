@@ -19,13 +19,16 @@ public class Product {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
 
-    //Khởi tạo constructor
-    public Product(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime) {
+    // THÊM MỚI: Thuộc tính bổ sung cho UI và Phân quyền
+    private String imagePath;
+    private String sellerId;
+
+    //Khởi tạo constructor (Đã bổ sung imagePath và sellerId)
+    public Product(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, String imagePath, String sellerId) {
         this.proId = UUID.randomUUID().toString();
         this.proName = proName;
         this.proType = proType;
         this.description = description;
-
 
         this.startPrice = startPrice;
         this.currentPrice = startPrice;
@@ -34,10 +37,14 @@ public class Product {
         this.endTime = endTime;
 
         this.status = ProductStatus.PENDING;
+
+        // Gán giá trị mới
+        this.imagePath = imagePath;
+        this.sellerId = sellerId;
     }
 
-    // Constructor đọc từ file (giữ nguyên ID khi tải lại app)
-    public Product(String proId, String proName, String proType, String description, ProductStatus status, double startPrice, double currentPrice, LocalDateTime startTime, LocalDateTime endTime) {
+    // Constructor đọc từ file (giữ nguyên ID khi tải lại app) - Đã bổ sung imagePath và sellerId
+    public Product(String proId, String proName, String proType, String description, ProductStatus status, double startPrice, double currentPrice, LocalDateTime startTime, LocalDateTime endTime, String imagePath, String sellerId) {
         this.proId = proId;
         this.proName = proName;
         this.proType = proType;
@@ -47,11 +54,22 @@ public class Product {
         this.currentPrice = currentPrice;
         this.startTime = startTime;
         this.endTime = endTime;
+
+        // Gán giá trị mới
+        this.imagePath = imagePath;
+        this.sellerId = sellerId;
     }
 
     //Chuyển dữ liệu từ String trong .txt -> object
     public static Product fromFileString(String line) {
         String[] parts = line.split("\\|");
+
+        // THÊM MỚI: Xử lý an toàn trường hợp file cũ chưa có ảnh và ID người bán
+        String imgPath = (parts.length > 9) ? parts[9] : "NONE";
+        if (imgPath.equals("NONE")) imgPath = null;
+
+        String sId = (parts.length > 10) ? parts[10] : "NONE";
+        if (sId.equals("NONE")) sId = null;
 
         return new Product(
                 parts[0], //proId
@@ -62,7 +80,9 @@ public class Product {
                 Double.parseDouble(parts[5]), //startPrice
                 Double.parseDouble(parts[6]), //currentPrice
                 LocalDateTime.parse(parts[7]), //startTime
-                LocalDateTime.parse(parts[8]) //endTime
+                LocalDateTime.parse(parts[8]), //endTime
+                imgPath,  //imagePath (Thêm mới)
+                sId       //sellerId (Thêm mới)
         );
     }
 
@@ -104,6 +124,10 @@ public class Product {
     public LocalDateTime getStartTime() {return startTime;}
     public LocalDateTime getEndTime() {return endTime;}
 
+    // THÊM MỚI: Getter cho ảnh và người bán
+    public String getImagePath() {return imagePath;}
+    public String getSellerId() {return sellerId;}
+
     //Thay đổi thuộc tính sau khi lưu
     public void setProName(String proName) {
         this.proName = proName;
@@ -126,8 +150,20 @@ public class Product {
         this.endTime = endTime;
     }
 
+    // THÊM MỚI: Setter cho ảnh và người bán
+    public void setImagePath(String imagePath) {
+        this.imagePath = imagePath;
+    }
+    public void setSellerId(String sellerId) {
+        this.sellerId = sellerId;
+    }
+
     //Định dạng lưu thông tin vào file
     public String toFileString() {
+        // Xử lý an toàn null trước khi lưu
+        String img = (imagePath != null && !imagePath.isEmpty()) ? imagePath : "NONE";
+        String sId = (sellerId != null && !sellerId.isEmpty()) ? sellerId : "NONE";
+
         return proId + "|" +
                 proName + "|" +
                 proType + "|" +
@@ -136,6 +172,8 @@ public class Product {
                 startPrice + "|" +
                 currentPrice + "|" +
                 startTime + "|" +
-                endTime;
+                endTime + "|" +
+                img + "|" +   // Nối thêm ảnh
+                sId;          // Nối thêm ID người bán
     }
 }

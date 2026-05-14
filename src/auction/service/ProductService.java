@@ -9,8 +9,8 @@ import java.util.List;
 public class ProductService {
 
     //Hàm để Gui gọi
-    //Thêm sản phẩm
-    public void createProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime) {
+    //Thêm sản phẩm (ĐÃ NÂNG CẤP: Nhận thêm đường dẫn ảnh và ID người bán)
+    public void createProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, String imagePath, String sellerId) {
 
         //Xác thực dữ liệu
         if (proName == null || proName.trim().isEmpty()) {
@@ -25,8 +25,8 @@ public class ProductService {
             throw new IllegalArgumentException("Thời gian bắt đầu không hợp lệ!");
         }
 
-        //Tạo object Product
-        Product product = new Product(proName, proType, description, startPrice, startTime, endTime);
+        //Tạo object Product (Truyền thêm imagePath và sellerId vào Constructor)
+        Product product = new Product(proName, proType, description, startPrice, startTime, endTime, imagePath, sellerId);
 
         //Lưu file
         ProductRepository.saveProduct(product);

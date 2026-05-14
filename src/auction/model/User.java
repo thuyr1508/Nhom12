@@ -13,6 +13,9 @@ public class User {
     private String email;
     private String password;
 
+    // THÊM MỚI: Biến kiểm soát trạng thái khóa/mở tài khoản
+    private boolean isActive = true; // Mặc định tạo ra là được hoạt động (true)
+
     // 2. CONSTRUCTOR 1: Dùng khi ĐĂNG KÝ MỚI (Tự sinh ID)
     public User(String username, String fullName, String dob, String cccd, String phone, String email, String password) {
         this.userId = UUID.randomUUID().toString(); // Tự động tạo ID cho user mới
@@ -57,6 +60,10 @@ public class User {
 
     public void setPassword(String password) { this.password = password; }
 
+    // THÊM MỚI: Getter và Setter cho trạng thái hoạt động
+    public boolean isActive() { return isActive; }
+    public void setActive(boolean active) { this.isActive = active; }
+
     // 5. CÁC HÀM LOGIC
     public void login() {
         System.out.println("User đăng nhập: " + username);
@@ -74,7 +81,7 @@ public class User {
 
         // Bắt lỗi an toàn cho cả file format cũ và format mới
         if (parts.length >= 8) {
-            // Format chuẩn mới: userId|username|fullName|dob|cccd|phone|email|password|role
+            // Format chuẩn mới: userId|username|fullName|dob|cccd|phone|email|password|role|isActive
             String id = parts[0];
             String user = parts[1];
             String name = parts[2];
@@ -85,12 +92,20 @@ public class User {
             String pass = parts[7];
             String role = (parts.length > 8) ? parts[8] : "BUYER"; // Mặc định là Buyer
 
+            // THÊM MỚI: Đọc trạng thái khóa từ file (nếu file cũ chưa có thì mặc định là true)
+            boolean active = (parts.length > 9) ? Boolean.parseBoolean(parts[9]) : true;
+
+            User u;
             // PHÂN QUYỀN: Nếu đuôi là ADMIN, tạo object Admin
             if ("ADMIN".equalsIgnoreCase(role)) {
-                return new Admin(id, user, name, d, cId, p, mail, pass);
+                u = new Admin(id, user, name, d, cId, p, mail, pass);
             } else {
-                return new User(id, user, name, d, cId, p, mail, pass);
+                u = new User(id, user, name, d, cId, p, mail, pass);
             }
+
+            // Set trạng thái hoạt động vừa đọc được cho user này
+            u.setActive(active);
+            return u;
 
         } else {
             // Format cũ của bạn: username|fullName|dob|cccd|phone|email|password
@@ -98,9 +113,9 @@ public class User {
         }
     }
 
-    // 6. TOSTRING: Đã bổ sung lưu cả userId ở đầu và Role (BUYER) ở cuối
+    // 6. TOSTRING: Đã bổ sung lưu cả userId ở đầu, Role (BUYER) và isActive ở cuối
     @Override
     public String toString() {
-        return userId + "|" + username + "|" + fullName + "|" + dob + "|" + cccd + "|" + phone + "|" + email + "|" + password + "|BUYER";
+        return userId + "|" + username + "|" + fullName + "|" + dob + "|" + cccd + "|" + phone + "|" + email + "|" + password + "|BUYER|" + isActive;
     }
 }
