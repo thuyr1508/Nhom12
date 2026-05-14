@@ -3,7 +3,7 @@ package auction.model;
 import java.util.UUID;
 
 public class User {
-    // 1. KHAI BÁO BIẾN: Thống nhất lại toàn bộ, dùng 'username' (n thường) và gộp chung
+    // 1. KHAI BÁO BIẾN: Thống nhất lại toàn bộ
     private String userId;
     private String username;
     private String fullName;
@@ -13,7 +13,7 @@ public class User {
     private String email;
     private String password;
 
-    // 2. CONSTRUCTOR 1: Đầy đủ thông tin (Đã bổ sung đóng ngoặc và gán đủ biến)
+    // 2. CONSTRUCTOR 1: Dùng khi ĐĂNG KÝ MỚI (Tự sinh ID)
     public User(String username, String fullName, String dob, String cccd, String phone, String email, String password) {
         this.userId = UUID.randomUUID().toString(); // Tự động tạo ID cho user mới
         this.username = username;
@@ -33,7 +33,19 @@ public class User {
         this.password = password;
     }
 
-    // 4. GETTER & SETTER (Đã xóa các hàm trùng lặp)
+    // THÊM MỚI: CONSTRUCTOR 3 - Dùng khi ĐỌC TỪ FILE (Để giữ nguyên ID cũ không bị đổi)
+    public User(String userId, String username, String fullName, String dob, String cccd, String phone, String email, String password) {
+        this.userId = userId;
+        this.username = username;
+        this.fullName = fullName;
+        this.dob = dob;
+        this.cccd = cccd;
+        this.phone = phone;
+        this.email = email;
+        this.password = password;
+    }
+
+    // 4. GETTER & SETTER
     public String getUserId() { return userId; }
     public String getUsername() { return username; }
     public String getFullName() { return fullName; }
@@ -45,7 +57,7 @@ public class User {
 
     public void setPassword(String password) { this.password = password; }
 
-    // 5. CÁC HÀM LOGIC (Đã sửa userName thành username)
+    // 5. CÁC HÀM LOGIC
     public void login() {
         System.out.println("User đăng nhập: " + username);
     }
@@ -54,9 +66,41 @@ public class User {
         System.out.println("User đăng xuất: " + username);
     }
 
-    // 6. TOSTRING (Đã đóng ngoặc đúng chuẩn)
+    // ==========================================================
+    // THÊM MỚI: HÀM ĐỌC DỮ LIỆU TỪ FILE VÀ PHÂN QUYỀN
+    // ==========================================================
+    public static User fromFileString(String line) {
+        String[] parts = line.split("\\|");
+
+        // Bắt lỗi an toàn cho cả file format cũ và format mới
+        if (parts.length >= 8) {
+            // Format chuẩn mới: userId|username|fullName|dob|cccd|phone|email|password|role
+            String id = parts[0];
+            String user = parts[1];
+            String name = parts[2];
+            String d = parts[3];
+            String cId = parts[4];
+            String p = parts[5];
+            String mail = parts[6];
+            String pass = parts[7];
+            String role = (parts.length > 8) ? parts[8] : "BUYER"; // Mặc định là Buyer
+
+            // PHÂN QUYỀN: Nếu đuôi là ADMIN, tạo object Admin
+            if ("ADMIN".equalsIgnoreCase(role)) {
+                return new Admin(id, user, name, d, cId, p, mail, pass);
+            } else {
+                return new User(id, user, name, d, cId, p, mail, pass);
+            }
+
+        } else {
+            // Format cũ của bạn: username|fullName|dob|cccd|phone|email|password
+            return new User(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]);
+        }
+    }
+
+    // 6. TOSTRING: Đã bổ sung lưu cả userId ở đầu và Role (BUYER) ở cuối
     @Override
     public String toString() {
-        return username + "|" + fullName + "|" + dob + "|" + cccd + "|" + phone + "|" + email + "|" + password;
+        return userId + "|" + username + "|" + fullName + "|" + dob + "|" + cccd + "|" + phone + "|" + email + "|" + password + "|BUYER";
     }
 }

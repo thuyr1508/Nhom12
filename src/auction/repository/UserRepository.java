@@ -17,6 +17,11 @@ public class UserRepository {
     // Danh sách lưu trữ tạm thời trên RAM (Của nhóm)
     private List<User> users = new ArrayList<>();
 
+    // THÊM MỚI: Tự động tải danh sách User từ file ngay khi hệ thống khởi động
+    public UserRepository() {
+        loadUsers();
+    }
+
     // ==============================
     // 1. ĐỌC / GHI FILE (Của bạn Huy)
     // ==============================
@@ -24,17 +29,19 @@ public class UserRepository {
     public List<User> loadUsers() {
         List<User> userList = new ArrayList<>();
         File file = new File(FILE_PATH);
-        if (!file.exists()) return userList;
+        if (!file.exists()) {
+            this.users = userList;
+            return userList;
+        }
 
-        // Đã lôi phần đọc file ra khỏi hàm findById
         try (BufferedReader br = new BufferedReader(new FileReader(file))) {
             String line;
             while ((line = br.readLine()) != null) {
-                String[] d = line.split("\\|");
-                // Kiểm tra đủ 7 thông tin như trong hàm toString() của User
-                if (d.length == 7) {
-                    userList.add(new User(d[0], d[1], d[2], d[3], d[4], d[5], d[6]));
-                }
+                if (line.trim().isEmpty()) continue; // Bỏ qua dòng trống
+
+                // NÂNG CẤP: Dùng hàm fromFileString để tự động phân biệt được ADMIN và BUYER
+                User u = User.fromFileString(line);
+                userList.add(u);
             }
         } catch (IOException e) {
             System.out.println("Lỗi đọc file: " + e.getMessage());
@@ -47,7 +54,8 @@ public class UserRepository {
     public void saveUsers(List<User> userList) {
         try (PrintWriter pw = new PrintWriter(new FileWriter(FILE_PATH))) {
             for (User u : userList) {
-                pw.println(u.toString()); // Ghi vào file theo chuẩn phân cách |
+                // Sẽ tự động gọi hàm toString() đã được phân quyền (ra đuôi |ADMIN hoặc |BUYER)
+                pw.println(u.toString());
             }
         } catch (IOException e) {
             System.out.println("Lỗi ghi file: " + e.getMessage());
@@ -61,6 +69,7 @@ public class UserRepository {
 
     public void addUser(User user) {
         users.add(user);
+        saveUsers(users); // THÊM MỚI: Ghi đè xuống file luôn để không bị mất dữ liệu khi tắt app
     }
 
     public List<User> getAllUsers() {
@@ -76,10 +85,8 @@ public class UserRepository {
         return null;
     }
 
-    // Đã sửa lại tên hàm thành findByUsername (chữ n thường)
     public User findByUsername(String username) {
         for (User user : users) {
-            // Đã đổi getUserName() thành getUsername() để khớp với class User
             if (user.getUsername().equals(username)) {
                 return user;
             }
