@@ -2,6 +2,7 @@ package auction.event;
 
 import auction.service.RealtimeService;
 
+// xử lý event realtime
 public class RealtimeListener implements AuctionEventListener {
 
     private final RealtimeService realtimeService;
@@ -10,6 +11,7 @@ public class RealtimeListener implements AuctionEventListener {
         this.realtimeService = realtimeService;
     }
 
+    // khi có bid mới
     @Override
     public void onNewBid(BidEvent event) {
 
@@ -25,5 +27,11 @@ public class RealtimeListener implements AuctionEventListener {
                 amount,
                 event.getProduct().getEndTime()
         );
+    }
+
+    // kết thúc đấu giá
+    @Override
+    public void onAuctionFinished(AuctionResultEvent event) {
+        // listener này không xử lý kết quả đấu giá
     }
 }

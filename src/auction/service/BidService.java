@@ -42,6 +42,16 @@ public class BidService {
 
             // check đã đóng
             if (product.getStatus() == ProductStatus.CLOSED) {
+                // lấy bid mới nhất (người đang thắng cuối cùng)
+                BidTransaction winnerBid = bidRepository.findLatestByProductId(product.getProId());
+
+                // nếu có người thắng
+                if (winnerBid != null) {
+                    eventPublisher.publishAuctionResultEvent(new AuctionResultEvent(product,
+                            winnerBid.getBidderId(), // người thắng
+                            winnerBid.getAmount() // giá thắng cuối cùng
+                    ));
+                }
                 throw new ProductAuctionClosedException();
             }
 
