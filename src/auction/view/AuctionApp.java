@@ -1,4 +1,4 @@
-package view;
+package auction.view;
 
 import auction.controller.UserController;
 import auction.model.User;
