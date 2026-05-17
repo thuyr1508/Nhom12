@@ -2,7 +2,9 @@ package auction.service;
 
 import auction.model.Product;
 import auction.repository.ProductRepository;
+import auction.utils.ImageUtils;
 
+import java.io.File;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -10,7 +12,7 @@ public class ProductService {
 
     //Hàm để Gui gọi
     //Thêm sản phẩm (ĐÃ NÂNG CẤP: Nhận thêm đường dẫn ảnh và ID người bán)
-    public void createProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, String imagePath, String sellerId) {
+    public void createProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, File selectedImage, String sellerId) {
 
         //Xác thực dữ liệu
         if (proName == null || proName.trim().isEmpty()) {
@@ -24,6 +26,9 @@ public class ProductService {
         if (startTime.isAfter(endTime)) {
             throw new IllegalArgumentException("Thời gian bắt đầu không hợp lệ!");
         }
+
+        //Lưu ảnh vào database/images
+        String imagePath = ImageUtils.saveImage(selectedImage);
 
         //Tạo object Product (Truyền thêm imagePath và sellerId vào Constructor)
         Product product = new Product(proName, proType, description, startPrice, startTime, endTime, imagePath, sellerId);

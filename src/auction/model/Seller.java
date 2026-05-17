@@ -4,6 +4,7 @@ import auction.model.Product;
 import auction.repository.ProductRepository;
 import auction.service.ProductService;
 
+import java.io.File;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -16,8 +17,8 @@ public class Seller extends User{
     }
 
     // Thêm sản phẩm (ĐÃ NÂNG CẤP: Truyền đủ 8 tham số bao gồm ảnh và ID người bán)
-    public void addProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, String imagePath, String sellerId) {
-        productService.createProduct(proName, proType, description, startPrice, startTime, endTime, imagePath, sellerId);
+    public void addProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, File selectedImage) {
+        productService.createProduct(proName, proType, description, startPrice, startTime, endTime, selectedImage, this.getUserId());
     }
 
     // Xóa sản phẩm
