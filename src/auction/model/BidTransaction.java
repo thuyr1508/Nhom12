@@ -2,6 +2,7 @@ package auction.model;
 
 // lịch sử bid
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class BidTransaction {
     private String productId; // id sản phẩm
@@ -27,6 +28,26 @@ public class BidTransaction {
     public LocalDateTime getTime() {
         return time;
     }
+
+    //Chuyển thành String để lưu file
+    public String toFileString() {
+        return productId + "|" +
+                bidderId + "|" +
+                amount + "|" +
+                time;
+    }
+
+    //Đọc file
+    public static BidTransaction fromFileString(String line) {
+        String[] parts = line.split("\\|");
+        return new BidTransaction(
+                parts[0],
+                parts[1],
+                Double.parseDouble(parts[2]),
+                LocalDateTime.parse(parts[3]));
+    }
+
+    //Hiển thị lịch sử Bid
     @Override
     public String toString() {
         java.time.format.DateTimeFormatter formatter =

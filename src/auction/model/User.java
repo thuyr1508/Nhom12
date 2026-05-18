@@ -1,5 +1,6 @@
 package auction.model;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 public class User {
@@ -51,8 +52,22 @@ public class User {
     // 4. GETTER & SETTER
     public String getUserId() { return userId; }
     public String getUsername() { return username; }
-    public String getFullName() { return fullName; }
-    public String getDob() { return dob; }
+
+    //Dùng trong hệ thống đấu giá
+    public String getFullName() {
+        if (fullName == null || fullName.trim().isEmpty()) {
+            return "Chưa cập nhật";
+        }
+        return fullName;
+    }
+
+    //Dùng cho hệ thống đấu giá
+    public String getDob() {
+        if (dob == null || dob.trim().isEmpty()) {
+            return "Chưa cập nhật";
+        }
+        return dob;
+    }
     public String getCccd() { return cccd; }
     public String getPhone() { return phone; }
     public String getEmail() { return email; }
