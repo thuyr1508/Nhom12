@@ -76,7 +76,12 @@ public class UserRepository {
         return users;
     }
 
+    //Tìm kiếm bởi Id
     public User findById(String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return null;
+        }
+
         for (User user : users) {
             if (user.getUserId().equals(userId)) {
                 return user;
@@ -85,7 +90,12 @@ public class UserRepository {
         return null;
     }
 
+    //Tìm kiếm bởi userName
     public User findByUsername(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return null;
+        }
+
         for (User user : users) {
             if (user.getUsername().equals(username)) {
                 return user;

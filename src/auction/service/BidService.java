@@ -1,20 +1,28 @@
 package auction.service;
 
+import auction.dto.BidResult;
+import auction.dto.WinnerInfo;
+
 import auction.event.*;
 import auction.exception.*;
 import auction.mode.ProductStatus;
+
 import auction.model.BidTransaction;
 import auction.model.Product;
+import auction.model.User;
+
 import auction.repository.BidRepository;
-import auction.dto.BidResult;
+import auction.repository.UserRepository;
 
 import java.time.*;
+import java.util.List;
 
 // XỬ LÝ BID
 public class BidService {
     private final BidRepository bidRepository;
     private final RealtimeService realtimeService;
     private final AuctionEventPublisher eventPublisher;
+    private final UserRepository userRepository;
 
     // Số giây cuối để kích hoạt gia hạn
     private final int Extend_Threshold = 10;
@@ -28,6 +36,7 @@ public class BidService {
         this.bidRepository = bidRepository;
         this.realtimeService = realtimeService;
         this.eventPublisher = eventPublisher;
+        this.userRepository = new UserRepository();
     }
 
     // ĐẶT BID
@@ -49,6 +58,8 @@ public class BidService {
             if (product.getStatus() != ProductStatus.OPEN) {
                 throw new ProductNotActiveException(product.getProId());
             }
+
+            //Check thời gian
             if (LocalDateTime.now().isBefore(product.getStartTime())) {
                 throw new ProductNotActiveException(product.getProId());
             }
@@ -116,5 +127,54 @@ public class BidService {
                     product.getEndTime()
             );
         }
+    }
+
+    //Lấy bid cao nhất
+    public BidTransaction findHighestBid(String productId) {
+        List<BidTransaction> bids = bidRepository.findByProductId(productId);
+
+        BidTransaction highestBid = null;
+
+        for (BidTransaction bid : bids) {
+            if (highestBid == null || bid.getAmount() > highestBid.getAmount()) {
+                highestBid = bid;
+            }
+        }
+        return highestBid;
+    }
+
+    //Lấy thông tin người thắng
+    public WinnerInfo getWinnerInfo(Product product) {
+        //Update trạng thái
+        product.updateStatus();
+
+        //Auction trạng thái
+        if (product.getStatus() != ProductStatus.CLOSED) {
+            return null;
+        }
+
+        //Lấy bid cao nhất
+        BidTransaction highestBid = findHighestBid(product.getProId());
+
+        //Không có ai bid
+        if (highestBid == null) {
+            return null;
+        }
+
+        //Tìm user thắng
+        User winner = userRepository.findById(highestBid.getBidderId());
+        if (winner == null) {
+            return null;
+        }
+
+        /* Chỉ trả:
+        - fullName
+        - dob
+        - winningAmount
+         */
+        return new WinnerInfo(
+                winner.getFullName(),
+                winner.getDob(),
+                highestBid.getAmount());
     }
 }
