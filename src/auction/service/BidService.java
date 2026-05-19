@@ -8,6 +8,7 @@ import auction.exception.*;
 import auction.mode.ProductStatus;
 
 import auction.model.BidTransaction;
+import auction.model.Notification;
 import auction.model.Product;
 import auction.model.User;
 
@@ -15,7 +16,9 @@ import auction.repository.BidRepository;
 import auction.repository.UserRepository;
 
 import java.time.*;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 // XỬ LÝ BID
 public class BidService {
@@ -23,6 +26,10 @@ public class BidService {
     private final RealtimeService realtimeService;
     private final AuctionEventPublisher eventPublisher;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
+
+    //Tránh gửi notification nhiều lần
+    private final Set<String> notifiedProducts = new HashSet<>();
 
     // Số giây cuối để kích hoạt gia hạn
     private final int Extend_Threshold = 10;
@@ -32,10 +39,13 @@ public class BidService {
 
     public BidService(BidRepository bidRepository,
                       RealtimeService realtimeService,
-                      AuctionEventPublisher eventPublisher) {
+                      AuctionEventPublisher eventPublisher,
+                      UserRepository userRepository,
+                      NotificationService notificationService) {
         this.bidRepository = bidRepository;
         this.realtimeService = realtimeService;
         this.eventPublisher = eventPublisher;
+        this.notificationService = notificationService;
         this.userRepository = new UserRepository();
     }
 
@@ -186,5 +196,29 @@ public class BidService {
                 winner.getFullName(),
                 winner.getDob(),
                 highestBid.getAmount());
+    }
+
+    //Auction đóng
+    public void handleAuctionClose(Product product) {
+        //Đã gửi rồi
+        if (notifiedProducts.contains(product.getProId())) {
+            return;
+        }
+
+        WinnerInfo winnerInfo = getWinnerInfo(product);
+
+        //Không có ai bid
+        if (winnerInfo == null) {
+            return;
+        }
+
+        //Tạo message
+        String message = "Sản phẩm " + product.getProName() + " đã được " + winnerInfo.getWinnerFullName() + " đấu giá thành công với mức giá " + winnerInfo.getWinningAmount() + " đồng!";
+
+        //Gửi seller
+        notificationService.sendNotification(product.getSellerId(), message);
+
+        //Đánh dấu đã gửi
+        notifiedProducts.add(product.getProId());
     }
 }
