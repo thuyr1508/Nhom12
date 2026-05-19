@@ -19,6 +19,8 @@ import auction.controller.AuctionController;
 import auction.model.Product;
 import auction.mode.ProductStatus;
 
+import java.io.File;
+
 public class AuctionApp extends Application {
 
     // =====================================================================
@@ -32,7 +34,7 @@ public class AuctionApp extends Application {
     public static final UserRepository userRepo = new UserRepository();
     public static final ProductRepository productRepo = new ProductRepository();
     public static final BidRepository bidRepo = new InMemoryBidRepository();
-    public static final NotificationRepository notificationRepo = new InMemoryBidRepository();
+    public static final NotificationRepository notificationRepo = new InMemoryNotificationRepository();
     public static final NotificationService notificationService = new NotificationService(notificationRepo);
 
     // Khởi tạo Service (Tầng nghiệp vụ) - Chỉ khởi tạo 1 lần
@@ -942,11 +944,14 @@ public class AuctionApp extends Application {
                 java.time.LocalDateTime endTime = startTime.plusMinutes(minutes);
                 // ========================================================
 
-                String path = selectedImagePath[0]; // Vẫn bắt đường dẫn ảnh trên UI
+                File imageFile = null;
+                if (!selectedImagePath[0].isEmpty()) {
+                    imageFile = new File(selectedImagePath[0]); // Vẫn bắt đường dẫn ảnh trên UI
+                }
                 String sellerId = currentUser.getUserId(); // Lấy ID chủ sở hữu sản phẩm
 
                 // Đã cập nhật xong Backend, gọi thẳng hàm full 8 tham số!
-                AuctionApp.productService.createProduct(name, type, desc, price, startTime, endTime, path, sellerId);
+                AuctionApp.productService.createProduct(name, type, desc, price, startTime, endTime, imageFile, sellerId);
                 java.time.format.DateTimeFormatter formatTime = java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
                 showAlert("Thành công", "Đã thêm sản phẩm thành công!\nPhiên đấu giá sẽ mở lúc: " + startTime.format(formatTime));
                 dialogStage.close();
