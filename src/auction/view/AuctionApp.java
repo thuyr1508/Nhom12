@@ -32,12 +32,14 @@ public class AuctionApp extends Application {
     public static final UserRepository userRepo = new UserRepository();
     public static final ProductRepository productRepo = new ProductRepository();
     public static final BidRepository bidRepo = new InMemoryBidRepository();
+    public static final NotificationRepository notificationRepo = new InMemoryBidRepository();
+    public static final NotificationService notificationService = new NotificationService(notificationRepo);
 
     // Khởi tạo Service (Tầng nghiệp vụ) - Chỉ khởi tạo 1 lần
     public static final RealtimeService realtimeService = new RealtimeService();
     public static final AuctionEventPublisher eventPublisher = new AuctionEventPublisher();
     public static final ProductService productService = new ProductService();
-    public static final BidService bidService = new BidService(bidRepo, realtimeService, eventPublisher);
+    public static final BidService bidService = new BidService(bidRepo, realtimeService, eventPublisher,userRepo, notificationService);
 
     // Khởi tạo Controller (Tầng điều khiển) - Chỉ khởi tạo 1 lần
     private UserController userController = new UserController();
