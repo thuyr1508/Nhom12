@@ -3,6 +3,7 @@ package auction.view;
 import auction.controller.UserController;
 import auction.model.User;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -27,6 +28,10 @@ public class AuctionApp extends Application {
     // GLOBAL STATE - QUẢN LÝ TRẠNG THÁI TẬP TRUNG
     // =====================================================================
 
+    // THÊM PHẦN SOCKET: KHAI BÁO IP VÀ BỘ ĐÀM
+    public static final String SERVER_IP = "192.168.56.1"; // máy chủ để là localhost
+    public static final auction.network.NetworkClient networkClient = new auction.network.NetworkClient();
+
     //  Quản lý phiên đăng nhập
     public static User currentUser;
 
@@ -43,6 +48,9 @@ public class AuctionApp extends Application {
     public static final ProductService productService = new ProductService();
     public static final BidService bidService = new BidService(bidRepo, realtimeService, eventPublisher,userRepo, notificationService);
 
+    // TÍCH HỢP VÍ ĐIỆN TỬ TẬP TRUNG
+    public static final WalletService walletService = new WalletService(userRepo);
+
     // Khởi tạo Controller (Tầng điều khiển) - Chỉ khởi tạo 1 lần
     private UserController userController = new UserController();
     public static final AuctionController auctionController = new AuctionController(bidService, productRepo);
@@ -54,6 +62,47 @@ public class AuctionApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         this.stage = primaryStage;
+
+        // =====================================================================
+        // THÊM PHẦN SOCKET: KẾT NỐI VÀ LẮNG NGHE TÍN HIỆU TỪ SERVER KHI KHỞI ĐỘNG
+        // =====================================================================
+        networkClient.connect(SERVER_IP, 8888, message -> {
+            if (message.startsWith("BID|")) {
+                String[] parts = message.split("\\|");
+                String pId = parts[1];
+                double newPrice = Double.parseDouble(parts[2]);
+                String bidderId = parts[3];
+
+                Platform.runLater(() -> {
+                    try {
+                        // 1. Cập nhật dữ liệu vào file
+                        java.util.List<Product> list = auction.repository.ProductRepository.readAllProducts();
+                        for (Product p : list) {
+                            if (p.getProId().equals(pId)) {
+                                p.setCurrentPrice(newPrice);
+                                break;
+                            }
+                        }
+                        auction.repository.ProductRepository.writeAllProducts(list);
+
+                        // 2. Kích hoạt Event của nhóm để nhảy số trong phòng
+                        Product updatedProduct = auction.repository.ProductRepository.findById(pId);
+                        if (updatedProduct != null) {
+                            eventPublisher.publishBidEvent(new auction.event.BidEvent(updatedProduct, bidderId, newPrice));
+                        }
+
+                        // 3. Tải lại Dashboard (nếu đang ở màn hình chính)
+                        if (stage.getTitle() != null && stage.getTitle().contains("Sàn Giao Dịch")) {
+                            showMainDashboard();
+                        }
+                    } catch (Exception ex) {
+                        System.out.println("Lỗi đồng bộ giao diện: " + ex.getMessage());
+                    }
+                });
+            }
+        });
+        // =====================================================================
+
         showLogin();
     }
 
@@ -95,7 +144,7 @@ public class AuctionApp extends Application {
             // =======================================================
             if ("admin".equals(username) && "123456".equals(password)) {
                 // Ép cứng tạo luôn 1 đối tượng Admin
-                currentUser = new auction.model.Admin("ADMIN-VIP", "admin", "Nguyễn Trọng Huy", "10/10/2005", "001205123456", "0987654321", "admin@vnu.edu.vn", "123456");
+                currentUser = new auction.model.Admin("ADMIN-VIP", "admin", "Nguyễn Trọng Huy", "01/01/2007", "034207013525", "0915154306", "admin@vnu.edu.vn", "123456");
                 showAlert("Thông báo", "Chào mừng Sếp (Admin) quay trở lại!");
                 showMainDashboard();
                 return; // Kết thúc luôn, không cần check file nữa
@@ -160,6 +209,14 @@ public class AuctionApp extends Application {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
+        // ==========================================
+        // THÊM THANH TÌM KIẾM SẢN PHẨM Ở ĐÂY
+        // ==========================================
+        TextField txtSearch = new TextField();
+        txtSearch.setPromptText("🔍 Nhập tên sản phẩm để tìm...");
+        txtSearch.setStyle("-fx-background-radius: 15; -fx-border-radius: 15; -fx-padding: 8 15; -fx-pref-width: 250; -fx-border-color: #bdc3c7;");
+        // ==========================================
+
         // ĐỒNG HỒ THỜI GIAN THỰC
         VBox clockBox = new VBox(2);
         clockBox.setAlignment(Pos.CENTER_RIGHT);
@@ -185,6 +242,10 @@ public class AuctionApp extends Application {
         clock.setCycleCount(javafx.animation.Animation.INDEFINITE);
         clock.play();
 
+        Button btnWallet = new Button("💳 Ví Điện Tử");
+        btnWallet.setStyle("-fx-background-color: #27ae60; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
+        btnWallet.setOnAction(e -> showWallet());
+
         Button btnAddProduct = new Button("+ Đăng Sản Phẩm");
         btnAddProduct.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-cursor: hand; -fx-font-weight: bold;");
         btnAddProduct.setOnAction(e -> showAddProductDialog());
@@ -208,9 +269,11 @@ public class AuctionApp extends Application {
             btnManageUsers.setStyle("-fx-background-color: #8e44ad; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
             btnManageUsers.setOnAction(e -> showUserManagement());
 
-            header.getChildren().addAll(lblWelcome, spacer, clockBox, btnManageUsers, btnLogout);
+            // Gắn thanh Search vào giao diện Admin
+            header.getChildren().addAll(lblWelcome, spacer, txtSearch, clockBox, btnManageUsers, btnLogout);
         } else {
-            header.getChildren().addAll(lblWelcome, spacer, clockBox, btnAddProduct, btnLogout);
+            // Gắn thanh Search vào giao diện User
+            header.getChildren().addAll(lblWelcome, spacer, txtSearch, clockBox, btnWallet, btnAddProduct, btnLogout);
         }
 
         dashboardLayout.setTop(header);
@@ -253,11 +316,15 @@ public class AuctionApp extends Application {
         scrollPane.setStyle("-fx-background-color: transparent; -fx-background: #f4f6f7;");
         dashboardLayout.setCenter(scrollPane);
 
-        // --- ĐỔ DỮ LIỆU VÀO GIAO DIỆN ---
-        java.util.List<auction.model.Product> products = productService.getAllProducts();
-
+        // --- ĐỔ DỮ LIỆU VÀO GIAO DIỆN CÓ KẾT HỢP TÌM KIẾM ---
         java.util.function.Consumer<String> loadCards = (filter) -> {
             cardsLayout.getChildren().clear();
+
+            // Lấy từ khóa từ thanh tìm kiếm
+            String keyword = txtSearch.getText().trim();
+            // Lấy danh sách sản phẩm thông qua hàm search backend đã viết
+            java.util.List<auction.model.Product> products = productService.searchProducts(keyword);
+
             for (auction.model.Product p : products) {
                 p.updateStatus();
                 String status = p.getStatus().name();
@@ -274,6 +341,7 @@ public class AuctionApp extends Application {
             }
         };
 
+        // Bắt sự kiện khi đổi nút lọc trạng thái
         filterGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal == rbAll) loadCards.accept("ALL");
             else if (newVal == rbUpcoming) loadCards.accept("UPCOMING");
@@ -281,6 +349,18 @@ public class AuctionApp extends Application {
             else if (newVal == rbClosed) loadCards.accept("CLOSED");
         });
 
+        // ==========================================
+        // BẮT SỰ KIỆN KHI GÕ VÀO THANH TÌM KIẾM (REAL-TIME SEARCH)
+        // ==========================================
+        txtSearch.textProperty().addListener((obs, oldVal, newVal) -> {
+            RadioButton selected = (RadioButton) filterGroup.getSelectedToggle();
+            if (selected == rbAll) loadCards.accept("ALL");
+            else if (selected == rbUpcoming) loadCards.accept("UPCOMING");
+            else if (selected == rbOngoing) loadCards.accept("ONGOING");
+            else if (selected == rbClosed) loadCards.accept("CLOSED");
+        });
+
+        // Load lần đầu tiên
         loadCards.accept("ALL");
 
         StackPane root = new StackPane(dashboardLayout);
@@ -301,13 +381,14 @@ public class AuctionApp extends Application {
         imageView.setFitWidth(278);
         imageView.setFitHeight(180);
 
+        // GIẢI QUYẾT LỖI ẢNH BỊ PHÓNG TO MẤT GÓC:
+        imageView.setPreserveRatio(false);
+
         try {
-            // TODO: KHI NÀO BACKEND LÀM XONG, HÃY MỞ COMMENT DÒNG DƯỚI VÀ XÓA DÒNG String path = null; ĐI
-            // String path = product.getImagePath();
+            // Lấy đường dẫn ảnh thực tế từ Product
+            String path = product.getImagePath();
 
-            String path = null; // Tạm thời ép bằng null để luôn load ảnh mặc định
-
-            if (path != null && !path.isEmpty()) {
+            if (path != null && !path.isEmpty() && !path.equals("NONE")) {
                 java.io.File file = new java.io.File(path);
                 if (file.exists()) {
                     imageView.setImage(new javafx.scene.image.Image(file.toURI().toString()));
@@ -391,7 +472,7 @@ public class AuctionApp extends Application {
             btnDetail.setOnAction(e -> showAuctionRoom(product));
         }
 
-// 2. KIỂM TRA QUYỀN ADMIN
+        // 2. KIỂM TRA QUYỀN ADMIN
         if (currentUser instanceof auction.model.Admin) {
             auction.model.Admin admin = (auction.model.Admin) currentUser;
 
@@ -446,142 +527,354 @@ public class AuctionApp extends Application {
     }
 
     // =====================================================================
-    // GIAO DIỆN PHÒNG ĐẤU GIÁ (AUCTION ROOM)
+    // GIAO DIỆN PHÒNG ĐẤU GIÁ (AUCTION ROOM) - REDESIGN THEO ẢNH THỰC TẾ
     // =====================================================================
     public void showAuctionRoom(Product product) {
         BorderPane roomLayout = new BorderPane();
-        roomLayout.setPadding(new Insets(20));
-        roomLayout.setStyle("-fx-background-color: #f8f9fa;");
+        roomLayout.setPadding(new Insets(20, 30, 20, 30));
+        roomLayout.setStyle("-fx-background-color: #f4f6f7;");
 
-        Label lblTitle = new Label("PHÒNG ĐẤU GIÁ: " + product.getProName().toUpperCase());
-        lblTitle.setStyle("-fx-font-size: 24; -fx-font-weight: bold; -fx-text-fill: #2c3e50; -fx-padding: 0 0 20 0;");
-        BorderPane.setAlignment(lblTitle, Pos.CENTER);
-        roomLayout.setTop(lblTitle);
+        // --- HEADER CỦA PHÒNG ---
+        HBox headerBox = new HBox(15);
+        headerBox.setAlignment(Pos.CENTER_LEFT);
+        Button btnBack = new Button("< Quay lại Trang chủ");
+        btnBack.setStyle("-fx-background-color: transparent; -fx-border-color: #bdc3c7; -fx-border-radius: 5; -fx-cursor: hand; -fx-text-fill: #2c3e50;");
+        Label lblHeaderTitle = new Label("PHÒNG ĐẤU GIÁ TRỰC TUYẾN");
+        lblHeaderTitle.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        headerBox.getChildren().addAll(btnBack, lblHeaderTitle);
+        roomLayout.setTop(headerBox);
+        BorderPane.setMargin(headerBox, new Insets(0, 0, 20, 0));
 
+        // ==========================================
+        // CỘT TRÁI: ẢNH SẢN PHẨM & THÔNG TIN CHI TIẾT
+        // ==========================================
         VBox leftPanel = new VBox(15);
-        leftPanel.setPadding(new Insets(20));
-        leftPanel.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 0);");
         leftPanel.setPrefWidth(400);
+        leftPanel.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 0);");
+        leftPanel.setPadding(new Insets(20));
+        leftPanel.setAlignment(Pos.TOP_CENTER);
+
+        // Ảnh sản phẩm
+        javafx.scene.image.ImageView imgView = new javafx.scene.image.ImageView();
+        imgView.setFitWidth(300);
+        imgView.setFitHeight(250);
+        imgView.setPreserveRatio(true);
+        imgView.setSmooth(true); // LÀM MỊN ẢNH KHI THU PHÓNG CĂN GIỮA
+        try {
+            String path = product.getImagePath();
+            if (path != null && !path.isEmpty() && !path.equals("NONE") && new java.io.File(path).exists()) {
+                imgView.setImage(new javafx.scene.image.Image(new java.io.File(path).toURI().toString()));
+            } else {
+                imgView.setImage(new javafx.scene.image.Image(getClass().getResource("/images/dau-gia.jpg").toExternalForm()));
+            }
+        } catch (Exception e) {}
+
+        VBox imgContainer = new VBox(imgView);
+        imgContainer.setAlignment(Pos.CENTER);
+
+        // ÉP KHUNG CHỨA ẢNH CỐ ĐỊNH ĐỂ KHÔNG BỊ TRÀN VIỀN:
+        imgContainer.setPrefSize(320, 260);
+        imgContainer.setMinSize(320, 260);
+        imgContainer.setMaxSize(320, 260);
+        imgContainer.setStyle("-fx-background-color: #f8f9fa; -fx-background-radius: 8; -fx-padding: 10; -fx-border-color: #ecf0f1; -fx-border-radius: 8;");
+
+        // Tên & Giá
+        Label lblName = new Label(product.getProName());
+        lblName.setStyle("-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        lblName.setWrapText(true);
+
+        Label lblCurrentPrice = new Label("Giá hiện tại: " + String.format("%,.0f VNĐ", product.getCurrentPrice()));
+        lblCurrentPrice.setStyle("-fx-font-size: 20; -fx-font-weight: bold; -fx-text-fill: #c0392b;");
+
+        // Đồng hồ đếm ngược
+        Label lblCountdown = new Label("⏱ Còn lại: Đang tính...");
+        lblCountdown.setStyle("-fx-font-size: 16; -fx-text-fill: #e67e22; -fx-font-weight: bold;");
+
+        // Khung thông tin chi tiết (Người đăng + Mô tả)
+        VBox detailBox = new VBox(10);
+        detailBox.setStyle("-fx-background-color: #fcfcfc; -fx-border-color: #e0e0e0; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 15;");
+        Label lblDetailTitle = new Label("Thông tin chi tiết");
+        lblDetailTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 16;");
+
+        String sellerEmail = "Không xác định";
+        if (product.getSellerId() != null) {
+            User seller = userRepo.findById(product.getSellerId());
+            if (seller != null) sellerEmail = seller.getEmail();
+        }
+        Label lblSeller = new Label("Người đăng: " + sellerEmail);
+        lblSeller.setStyle("-fx-font-weight: bold; -fx-text-fill: #34495e;");
 
         Label lblDescTitle = new Label("Mô tả sản phẩm:");
-        lblDescTitle.setStyle("-fx-font-weight: bold;");
         Label lblDesc = new Label(product.getDescription());
         lblDesc.setWrapText(true);
+        lblDesc.setStyle("-fx-text-fill: #555555;");
 
-        Label lblStartPrice = new Label("Giá khởi điểm: " + String.format("%,.0f VND", product.getStartPrice()));
-        lblStartPrice.setStyle("-fx-font-style: italic; -fx-text-fill: #7f8c8d;");
+        Button btnReadMore = new Button("Xem đầy đủ chi tiết");
+        btnReadMore.setStyle("-fx-background-color: transparent; -fx-border-color: #bdc3c7; -fx-border-radius: 3; -fx-font-size: 12; -fx-cursor: hand;");
 
-        VBox timeBox = new VBox(5);
-        timeBox.setAlignment(Pos.CENTER);
-        timeBox.setStyle("-fx-border-color: #e74c3c; -fx-border-width: 2; -fx-border-radius: 5; -fx-padding: 15; -fx-background-color: #fadbd8;");
-        Label lblTimeTitle = new Label("Thời gian còn lại:");
-        lblTimeTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: #c0392b; -fx-font-size: 14;");
-        Label lblCountdown = new Label("Đang tính toán...");
-        lblCountdown.setStyle("-fx-font-size: 32; -fx-text-fill: #c0392b; -fx-font-weight: bold;");
-        timeBox.getChildren().addAll(lblTimeTitle, lblCountdown);
+        // SỰ KIỆN CLICK ĐỂ XEM ĐẦY ĐỦ CHI TIẾT
+        btnReadMore.setOnAction(e -> {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle("Thông tin chi tiết sản phẩm");
+            alert.setHeaderText(product.getProName());
 
-        leftPanel.getChildren().addAll(lblDescTitle, lblDesc, lblStartPrice, new Separator(), timeBox);
+            TextArea area = new TextArea(product.getDescription());
+            area.setWrapText(true);
+            area.setEditable(false);
+            area.setPrefSize(400, 250);
 
-        VBox rightPanel = new VBox(20);
-        rightPanel.setAlignment(Pos.CENTER);
-        rightPanel.setPadding(new Insets(30));
-        rightPanel.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 0);");
-        rightPanel.setPrefWidth(400);
-
-        Label lblCurrentPriceTitle = new Label("GIÁ CAO NHẤT HIỆN TẠI");
-        lblCurrentPriceTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: #7f8c8d;");
-
-        Label lblCurrentPrice = new Label(String.format("%,.0f VND", product.getCurrentPrice()));
-        lblCurrentPrice.setStyle("-fx-font-size: 40; -fx-font-weight: bold; -fx-text-fill: #27ae60;");
-
-        TextField txtBidAmount = new TextField();
-        txtBidAmount.setPromptText("Nhập số tiền bạn muốn đặt...");
-        txtBidAmount.setStyle("-fx-font-size: 16; -fx-padding: 10;");
-
-        txtBidAmount.textProperty().addListener((observable, oldValue, newValue) -> {
-            if (newValue.isEmpty()) return;
-            String rawNumber = newValue.replaceAll("[^\\d]", "");
-            if (rawNumber.isEmpty()) {
-                txtBidAmount.setText("");
-                return;
-            }
-            try {
-                long amount = Long.parseLong(rawNumber);
-                String formatted = String.format("%,d", amount);
-                if (!newValue.equals(formatted)) {
-                    txtBidAmount.setText(formatted);
-                }
-            } catch (NumberFormatException ex) {
-                txtBidAmount.setText(oldValue);
-            }
+            alert.getDialogPane().setContent(area);
+            alert.showAndWait();
         });
 
-        Button btnBid = new Button("ĐẶT GIÁ NGAY");
-        btnBid.setPrefWidth(Double.MAX_VALUE);
-        btnBid.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 18; -fx-padding: 10; -fx-cursor: hand;");
+        detailBox.getChildren().addAll(lblDetailTitle, lblSeller, lblDescTitle, lblDesc, btnReadMore);
+
+        leftPanel.getChildren().addAll(imgContainer, lblName, lblCurrentPrice, lblCountdown, detailBox);
+
+
+        // ==========================================
+        // CỘT PHẢI: LỊCH SỬ TRẢ GIÁ & FORM ĐẶT GIÁ
+        // ==========================================
+        VBox rightPanel = new VBox(15);
+        HBox.setHgrow(rightPanel, Priority.ALWAYS);
+        rightPanel.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.1), 5, 0, 0, 0);");
+        rightPanel.setPadding(new Insets(20));
+
+        Label lblHistoryTitle = new Label("Lịch sử trả giá");
+        lblHistoryTitle.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+
+        // Danh sách hiển thị lịch sử đấu giá
+        ListView<String> listHistory = new ListView<>();
+        VBox.setVgrow(listHistory, Priority.ALWAYS);
+        listHistory.setStyle("-fx-font-family: 'Consolas'; -fx-font-size: 14; -fx-background-insets: 0; -fx-padding: 5;");
+
+        // Load lịch sử ban đầu từ Database
+        listHistory.getItems().add("Hệ thống: Bắt đầu phiên đấu giá!");
+        java.time.format.DateTimeFormatter timeFormatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
+        java.util.List<auction.model.BidTransaction> existingBids = bidRepo.findByProductId(product.getProId());
+        if (existingBids != null) {
+            for (auction.model.BidTransaction b : existingBids) {
+                User u = userRepo.findById(b.getBidderId());
+                String uName = (u != null) ? u.getEmail() : b.getBidderId();
+                listHistory.getItems().add(1, "[" + b.getTime().format(timeFormatter) + "] " + uName + " trả: " + String.format("%,.0f VNĐ", b.getAmount()));
+            }
+        }
+
+        // Khu vực nhập giá
+        HBox bidInputBox = new HBox(10);
+        bidInputBox.setAlignment(Pos.CENTER);
+
+        TextField txtBidAmount = new TextField();
+        HBox.setHgrow(txtBidAmount, Priority.ALWAYS);
+        txtBidAmount.setPromptText("Nhập mức giá bạn muốn trả (VNĐ)...");
+        txtBidAmount.setStyle("-fx-font-size: 16; -fx-padding: 10; -fx-background-color: #f1f2f6; -fx-border-color: #dcdde1; -fx-border-radius: 5; -fx-background-radius: 5;");
+
+        Button btnBid = new Button("Gửi");
+        btnBid.setStyle("-fx-background-color: #2980b9; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 16; -fx-padding: 10 20; -fx-cursor: hand; -fx-background-radius: 5;");
+
+        // Format số tiền khi gõ
+        txtBidAmount.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal.isEmpty()) return;
+            String rawNumber = newVal.replaceAll("[^\\d]", "");
+            if (rawNumber.isEmpty()) { txtBidAmount.setText(""); return; }
+            try {
+                txtBidAmount.setText(String.format("%,d", Long.parseLong(rawNumber)));
+            } catch (Exception ex) { txtBidAmount.setText(oldVal); }
+        });
 
         Label lblMessage = new Label();
+        lblMessage.setStyle("-fx-font-weight: bold;");
         lblMessage.setWrapText(true);
-        lblMessage.setAlignment(Pos.CENTER);
-        lblMessage.setStyle("-fx-font-size: 14; -fx-font-weight: bold;");
 
-        // ========================================================
-        // CHỐNG "NGÁO GIÁ": KHÓA QUYỀN ADMIN VÀ CHỦ SẢN PHẨM
-        // ========================================================
+        // ==========================================
+        // THÊM MỚI: NÚT THANH TOÁN
+        // ==========================================
+        Button btnPayNow = new Button("💳 THANH TOÁN ĐƠN HÀNG NGAY");
+        btnPayNow.setStyle("-fx-background-color: #27ae60; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 16; -fx-padding: 12; -fx-cursor: hand; -fx-background-radius: 5; -fx-pref-width: 400;");
+        btnPayNow.setVisible(false); btnPayNow.setManaged(false);
+
+        // Logic ẩn hiện nút thanh toán
+        final Runnable[] refreshPaymentUI = {null};
+        refreshPaymentUI[0] = () -> {
+            product.updateStatus();
+            if (product.getStatus() == auction.mode.ProductStatus.CLOSED) {
+                bidInputBox.setVisible(false); bidInputBox.setManaged(false);
+                btnBid.setDisable(true); txtBidAmount.setDisable(true);
+
+                auction.model.BidTransaction highestBid = bidRepo.findLatestByProductId(product.getProId());
+                if (highestBid != null) {
+                    boolean isPaid = walletService.isProductPaid(product.getProId());
+                    if (isPaid) {
+                        btnPayNow.setVisible(false); btnPayNow.setManaged(false);
+                        if (currentUser != null && currentUser.getUserId().equals(highestBid.getBidderId())) {
+                            lblMessage.setText("🎉 Giao dịch thành công! Bạn đã hoàn tất thanh toán hóa đơn này.");
+                            lblMessage.setStyle("-fx-text-fill: #27ae60;");
+                        } else if (currentUser != null && currentUser.getUserId().equals(product.getSellerId())) {
+                            lblMessage.setText("💰 Khách đã trả tiền! Tiền bán hàng đã được chuyển thẳng vào Ví của bạn.");
+                            lblMessage.setStyle("-fx-text-fill: #27ae60;");
+                        } else {
+                            lblMessage.setText("🏁 Phiên đấu giá kết thúc thành công (Đã hoàn tất thanh toán).");
+                            lblMessage.setStyle("-fx-text-fill: #7f8c8d;");
+                        }
+                    } else {
+                        // Chưa trả tiền
+                        if (currentUser != null && currentUser.getUserId().equals(highestBid.getBidderId())) {
+                            lblMessage.setText("⚠️ Bạn đã thắng cuộc! Nếu vừa nạp tiền vào Ví, hãy bấm nút dưới để chốt tiền thanh toán.");
+                            lblMessage.setStyle("-fx-text-fill: #e67e22;");
+                            btnPayNow.setVisible(true); btnPayNow.setManaged(true);
+                        } else if (currentUser != null && currentUser.getUserId().equals(product.getSellerId())) {
+                            lblMessage.setText("⏳ Đang chờ người mua nạp tiền để hoàn tất thủ tục thanh toán...");
+                            lblMessage.setStyle("-fx-text-fill: #f39c12;");
+                        } else {
+                            lblMessage.setText("🏁 Phiên đã khép lại. Chờ người thắng thanh toán hóa đơn.");
+                            lblMessage.setStyle("-fx-text-fill: #7f8c8d;");
+                        }
+                    }
+                } else {
+                    lblMessage.setText("🏁 Không có ai tham gia trả giá.");
+                    lblMessage.setStyle("-fx-text-fill: #7f8c8d;");
+                }
+            }
+        };
+
+        btnPayNow.setOnAction(ev -> {
+            auction.model.BidTransaction highestBid = bidRepo.findLatestByProductId(product.getProId());
+            if (highestBid != null) {
+                User winner = userRepo.findById(highestBid.getBidderId());
+                User seller = userRepo.findById(product.getSellerId());
+                if (winner != null && seller != null) {
+                    userRepo.loadUsers();
+                    winner = userRepo.findById(winner.getUserId());
+                    seller = userRepo.findById(seller.getUserId()); // SỬA LỖI Ở ĐÂY: Lấy lại thông tin người bán từ file mới
+
+                    boolean paidSuccess = walletService.processAuctionPayment(winner, seller, highestBid.getAmount(), product.getProId(), product.getProName());
+                    if (paidSuccess) {
+                        showAlert("Thành công", "Chuyển tiền thành công! Người bán đã nhận được số tiền: " + String.format("%,.0f", highestBid.getAmount()) + " VNĐ.");
+                        currentUser = userRepo.findById(currentUser.getUserId());
+                        refreshPaymentUI[0].run();
+                    } else {
+                        showAlert("Thất bại", "Ví của bạn chỉ còn: " + String.format("%,.0f", winner.getBalance()) + " VNĐ. Không đủ thanh toán! Hãy ra trang chủ -> Bấm 'Ví Điện Tử' để nạp thêm tiền.");
+                    }
+                }
+            }
+        });
+        // ==========================================
+
+        // Chống ngáo giá
         if (currentUser instanceof auction.model.Admin) {
-            btnBid.setDisable(true);
-            txtBidAmount.setDisable(true);
-            lblMessage.setText("⚠️ Quản trị viên (Admin) không được phép tham gia đấu giá!");
-            lblMessage.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
+            btnBid.setDisable(true); txtBidAmount.setDisable(true);
+            lblMessage.setText("⚠️ Quản trị viên không được phép tham gia đấu giá!");
+            lblMessage.setStyle("-fx-text-fill: #e74c3c;");
         } else if (product.getSellerId() != null && product.getSellerId().equals(currentUser.getUserId())) {
-            btnBid.setDisable(true);
-            txtBidAmount.setDisable(true);
-            lblMessage.setText("⚠️ Bạn không thể tự đẩy giá cho sản phẩm do chính mình đăng!");
-            lblMessage.setStyle("-fx-text-fill: #e74c3c; -fx-font-weight: bold;");
+            btnBid.setDisable(true); txtBidAmount.setDisable(true);
+            lblMessage.setText("⚠️ Bạn không thể tự đấu giá sản phẩm của mình!");
+            lblMessage.setStyle("-fx-text-fill: #e74c3c;");
         }
-        // ========================================================
 
-        rightPanel.getChildren().addAll(lblCurrentPriceTitle, lblCurrentPrice, txtBidAmount, btnBid, lblMessage);
+        bidInputBox.getChildren().addAll(txtBidAmount, btnBid);
+        rightPanel.getChildren().addAll(lblHistoryTitle, listHistory, bidInputBox, btnPayNow, lblMessage);
 
-        Button btnBack = new Button("← Quay lại Sàn Đấu Giá");
-        btnBack.setStyle("-fx-background-color: transparent; -fx-text-fill: #34495e; -fx-cursor: hand; -fx-font-size: 14; -fx-underline: true;");
-
-        HBox mainContent = new HBox(30);
-        mainContent.setAlignment(Pos.CENTER);
+        // Bố cục chính
+        HBox mainContent = new HBox(20);
         mainContent.getChildren().addAll(leftPanel, rightPanel);
         roomLayout.setCenter(mainContent);
 
-        VBox bottomBox = new VBox(btnBack);
-        bottomBox.setAlignment(Pos.CENTER);
-        bottomBox.setPadding(new Insets(20, 0, 0, 0));
-        roomLayout.setBottom(bottomBox);
+        // Chạy kiểm tra ban đầu xem phiên này đã CLOSED từ trước chưa
+        refreshPaymentUI[0].run();
 
+        // ======================================================================
+        // CÁC SỰ KIỆN XỬ LÝ (TIMER & SOCKET EVENT) - ĐÃ BỔ SUNG NHIỆM VỤ 4 VÀ 5
+        // ======================================================================
         javafx.animation.AnimationTimer timer = new javafx.animation.AnimationTimer() {
+            private boolean isFinished = false; // Cờ tránh báo nhiều lần khi hết giờ
+
             @Override
             public void handle(long now) {
                 java.time.Duration duration = java.time.Duration.between(java.time.LocalDateTime.now(), product.getEndTime());
+
+                // Khi thời gian chạy về 0
                 if (duration.isNegative() || duration.isZero()) {
                     lblCountdown.setText("ĐÃ KẾT THÚC");
-                    btnBid.setDisable(true);
-                    txtBidAmount.setDisable(true);
-                    this.stop();
+                    btnBid.setDisable(true); txtBidAmount.setDisable(true);
+                    this.stop(); // Dừng đồng hồ lập tức
+
+                    // BẮT ĐẦU XỬ LÝ NHIỆM VỤ 4 VÀ 5
+                    if (!isFinished) {
+                        isFinished = true;
+                        javafx.application.Platform.runLater(() -> {
+                            // Cập nhật Database
+                            product.updateStatus();
+                            refreshPaymentUI[0].run();
+
+                            // Lấy lượt trả giá cao nhất (Tìm người chiến thắng)
+                            auction.model.BidTransaction highestBid = bidRepo.findLatestByProductId(product.getProId());
+
+                            if (highestBid != null) {
+                                User winner = userRepo.findById(highestBid.getBidderId());
+                                if (winner != null) {
+                                    // ----------------------------------------------------
+                                    // NHIỆM VỤ 4: HIỂN THỊ THÔNG BÁO CHO TẤT CẢ MỌI NGƯỜI
+                                    // ----------------------------------------------------
+                                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                                    alert.setTitle("Kết Quả Phiên Đấu Giá");
+                                    alert.setHeaderText("🎉 SẢN PHẨM ĐÃ TÌM THẤY CHỦ NHÂN!");
+                                    alert.setContentText("Họ và tên: " + winner.getFullName() + "\n"
+                                            + "Ngày sinh: " + winner.getDob() + "\n"
+                                            + "Mức giá chốt: " + String.format("%,.0f VNĐ", highestBid.getAmount()));
+                                    alert.show();
+
+                                    // ----------------------------------------------------
+                                    // NHIỆM VỤ 5: THÔNG BÁO TẤT TẦN TẬT CHI TIẾT RIÊNG CHO NGƯỜI BÁN
+                                    // ----------------------------------------------------
+                                    if (currentUser != null && currentUser.getUserId().equals(product.getSellerId())) {
+                                        Alert sellerAlert = new Alert(Alert.AlertType.INFORMATION);
+                                        sellerAlert.setTitle("Thông Tin Người Mua");
+                                        sellerAlert.setHeaderText("📞 Thông tin liên lạc chi tiết của khách hàng");
+                                        sellerAlert.setContentText("Tài khoản: " + winner.getUsername() + "\n"
+                                                + "Họ và tên: " + winner.getFullName() + "\n"
+                                                + "Ngày sinh: " + winner.getDob() + "\n"
+                                                + "CCCD: " + winner.getCccd() + "\n"
+                                                + "Số điện thoại: " + winner.getPhone() + "\n"
+                                                + "Email: " + winner.getEmail() + "\n\n"
+                                                + "Vui lòng liên hệ với người mua để tiến hành giao dịch.");
+                                        sellerAlert.show();
+
+                                        // Gọi hàm của team bạn để kích hoạt lưu vào file notification.txt
+                                        AuctionApp.bidService.handleAuctionClose(product);
+                                    }
+                                }
+                            } else {
+                                // Nếu không có ai đặt giá
+                                Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                                alert.setTitle("Kết Quả Phiên Đấu Giá");
+                                alert.setHeaderText("Phiên đấu giá đã khép lại");
+                                alert.setContentText("Rất tiếc, sản phẩm này không có ai tham gia trả giá.");
+                                alert.show();
+                            }
+                        });
+                    }
                 } else {
-                    long hours = duration.toHours();
-                    long minutes = duration.toMinutesPart();
-                    long seconds = duration.toSecondsPart();
-                    lblCountdown.setText(String.format("%02d:%02d:%02d", hours, minutes, seconds));
+                    lblCountdown.setText(String.format("⏱ Còn lại: %02d:%02d:%02d", duration.toHours(), duration.toMinutesPart(), duration.toSecondsPart()));
                 }
             }
         };
         timer.start();
 
+        // LẮNG NGHE SỰ KIỆN TỪ SOCKET ĐỂ NẢY SỐ & THÊM VÀO LỊCH SỬ
         auction.event.AuctionEventListener listener = new auction.event.AuctionEventListener() {
             @Override
             public void onNewBid(auction.event.BidEvent event) {
                 if (event.getProduct().getProId().equals(product.getProId())) {
                     javafx.application.Platform.runLater(() -> {
                         product.setCurrentPrice(event.getAmount());
-                        lblCurrentPrice.setText(String.format("%,.0f VND", event.getAmount()));
+                        lblCurrentPrice.setText("Giá hiện tại: " + String.format("%,.0f VNĐ", event.getAmount()));
+
+                        // Thêm log vào đầu danh sách lịch sử
+                        String timeNow = java.time.LocalDateTime.now().format(timeFormatter);
+                        User u = userRepo.findById(event.getBidderId());
+                        String uName = (u != null) ? u.getEmail() : event.getBidderId();
+                        listHistory.getItems().add(1, "[" + timeNow + "] " + uName + " trả: " + String.format("%,.0f VNĐ", event.getAmount()));
+
                         if (currentUser != null && !event.getBidderId().equals(currentUser.getUserId())) {
                             lblMessage.setText("⚠️ Có người vừa đẩy giá lên cao hơn!");
                             lblMessage.setStyle("-fx-text-fill: #e67e22;");
@@ -589,30 +882,21 @@ public class AuctionApp extends Application {
                     });
                 }
             }
+            @Override
+            public void onAuctionFinished(auction.event.AuctionResultEvent event) {}
         };
         AuctionApp.eventPublisher.register(listener);
 
+        // XỬ LÝ NÚT ĐẶT GIÁ
         btnBid.setOnAction(e -> {
             lblMessage.setText("");
             try {
-                if (currentUser == null) {
-                    lblMessage.setText("❌ Phiên đăng nhập đã hết hạn!");
-                    lblMessage.setStyle("-fx-text-fill: #c0392b;");
-                    return;
-                }
-                if (txtBidAmount.getText().trim().isEmpty()) {
-                    lblMessage.setText("❌ Vui lòng nhập số tiền!");
-                    lblMessage.setStyle("-fx-text-fill: #c0392b;");
-                    return;
-                }
+                if (currentUser == null) { lblMessage.setText("❌ Phiên đăng nhập đã hết!"); lblMessage.setStyle("-fx-text-fill: #c0392b;"); return; }
+                if (txtBidAmount.getText().isEmpty()) { lblMessage.setText("❌ Vui lòng nhập số tiền!"); lblMessage.setStyle("-fx-text-fill: #c0392b;"); return; }
 
-                String rawInput = txtBidAmount.getText().replaceAll(",", "").trim();
-                double amount = Double.parseDouble(rawInput);
-
+                double amount = Double.parseDouble(txtBidAmount.getText().replaceAll(",", "").trim());
                 auction.dto.BidRequest request = new auction.dto.BidRequest();
-                request.setProductId(product.getProId());
-                request.setBidderId(currentUser.getUserId());
-                request.setAmount(amount);
+                request.setProductId(product.getProId()); request.setBidderId(currentUser.getUserId()); request.setAmount(amount);
 
                 auction.dto.ApiResponse<auction.dto.BidResult> response = AuctionApp.auctionController.placeBid(request);
 
@@ -621,51 +905,23 @@ public class AuctionApp extends Application {
                     lblMessage.setStyle("-fx-text-fill: #27ae60;");
                     txtBidAmount.clear();
 
-                    // =========================================================
-                    // ÉP LƯU GIÁ MỚI XUỐNG FILE NGAY LẬP TỨC
-                    // =========================================================
-                    product.setCurrentPrice(amount); // 1. Cập nhật trên RAM thẻ hiện tại
+                    // Gửi Socket để đồng bộ các máy
+                    networkClient.sendBid(product.getProId(), amount, currentUser.getUserId());
 
+                    // Ép lưu giá vào ổ cứng
+                    product.setCurrentPrice(amount);
                     try {
-                        // 2. Đọc toàn bộ file lên
                         java.util.List<auction.model.Product> list = auction.repository.ProductRepository.readAllProducts();
-
-                        // 3. Tìm đúng sản phẩm đang đấu giá và sửa giá
                         for (auction.model.Product p : list) {
-                            if (p.getProId().equals(product.getProId())) {
-                                p.setCurrentPrice(amount);
-                                break;
-                            }
+                            if (p.getProId().equals(product.getProId())) { p.setCurrentPrice(amount); break; }
                         }
-
-                        // 4. Ghi đè file mới (Lúc này file đã có giá mới)
                         auction.repository.ProductRepository.writeAllProducts(list);
-                    } catch (Exception ex) {
-                        System.out.println("Lỗi đồng bộ file: " + ex.getMessage());
-                    }
-                    // =========================================================
+                    } catch (Exception ex) {}
                 }
-            } catch (NumberFormatException ex) {
-                lblMessage.setText("❌ Số tiền nhập vào không hợp lệ!");
-                lblMessage.setStyle("-fx-text-fill: #c0392b;");
-            } catch (auction.exception.BidTooLowException ex) {
-                lblMessage.setText("❌ Giá đặt phải cao hơn " + String.format("%,.0f", ex.getCurrentPrice()));
-                lblMessage.setStyle("-fx-text-fill: #c0392b;");
-            } catch (auction.exception.StaleBidException ex) {
-                lblMessage.setText("⚠️ Giá hệ thống vừa lên tới " + String.format("%,.0f", ex.getActualPrice()));
-                lblMessage.setStyle("-fx-text-fill: #e67e22;");
-                lblCurrentPrice.setText(String.format("%,.0f VND", ex.getActualPrice()));
-            } catch (auction.exception.ProductAuctionClosedException ex) {
-                lblMessage.setText("⏳ Phiên đấu giá này đã kết thúc!");
-                lblMessage.setStyle("-fx-text-fill: #c0392b;");
-                btnBid.setDisable(true);
-            } catch (auction.exception.AuctionException ex) {
-                lblMessage.setText("❌ " + ex.getMessage());
-                lblMessage.setStyle("-fx-text-fill: #c0392b;");
-            } catch (Exception ex) {
-                lblMessage.setText("❌ Có lỗi hệ thống xảy ra!");
-                lblMessage.setStyle("-fx-text-fill: #c0392b;");
-            }
+            } catch (NumberFormatException ex) { lblMessage.setText("❌ Giá không hợp lệ!"); lblMessage.setStyle("-fx-text-fill: #c0392b;");
+            } catch (auction.exception.BidTooLowException ex) { lblMessage.setText("❌ Phải cao hơn " + String.format("%,.0f", ex.getCurrentPrice())); lblMessage.setStyle("-fx-text-fill: #c0392b;");
+            } catch (auction.exception.StaleBidException ex) { lblMessage.setText("⚠️ Giá hiện tại đã lên " + String.format("%,.0f", ex.getActualPrice())); lblMessage.setStyle("-fx-text-fill: #e67e22;");
+            } catch (Exception ex) { lblMessage.setText("❌ " + ex.getMessage()); lblMessage.setStyle("-fx-text-fill: #c0392b;"); }
         });
 
         btnBack.setOnAction(e -> {
@@ -678,6 +934,103 @@ public class AuctionApp extends Application {
         root.getChildren().add(roomLayout);
         this.stage.setTitle("Phòng Đấu Giá - " + product.getProName());
         switchView(root);
+    }
+
+    // =====================================================================
+    // GIAO DIỆN VÍ ĐIỆN TỬ & LỊCH SỬ NẠP RÚT CHI TIẾT
+    // =====================================================================
+    public void showWallet() {
+        BorderPane layout = new BorderPane();
+        layout.setPadding(new Insets(20));
+        layout.setStyle("-fx-background-color: #f4f6f7;");
+
+        // Header
+        HBox header = new HBox(20);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Button btnBack = new Button("← Quay lại");
+        btnBack.setStyle("-fx-background-color: #bdc3c7; -fx-text-fill: #2c3e50; -fx-font-weight: bold; -fx-cursor: hand;");
+        btnBack.setOnAction(e -> showMainDashboard());
+        Label lblTitle = new Label("VÍ ĐIỆN TỬ HỆ THỐNG");
+        lblTitle.setStyle("-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
+        header.getChildren().addAll(btnBack, lblTitle);
+        layout.setTop(header);
+        BorderPane.setMargin(header, new Insets(0, 0, 20, 0));
+
+        VBox center = new VBox(20);
+        center.setAlignment(Pos.TOP_CENTER);
+
+        VBox balanceCard = new VBox(10);
+        balanceCard.setAlignment(Pos.CENTER);
+        balanceCard.setStyle("-fx-background-color: #2980b9; -fx-background-radius: 10; -fx-padding: 25;");
+        Label lblBalTitle = new Label("SỐ DƯ TÀI KHOẢN HIỆN TẠI");
+        lblBalTitle.setStyle("-fx-text-fill: white; -fx-font-size: 14;");
+
+        userRepo.loadUsers();
+        currentUser = userRepo.findById(currentUser.getUserId());
+
+        Label lblBalance = new Label(String.format("%,.0f VNĐ", currentUser.getBalance()));
+        lblBalance.setStyle("-fx-text-fill: white; -fx-font-size: 38; -fx-font-weight: bold;");
+        balanceCard.getChildren().addAll(lblBalTitle, lblBalance);
+
+        HBox actionBox = new HBox(15);
+        actionBox.setAlignment(Pos.CENTER);
+        TextField txtAmount = new TextField();
+        txtAmount.setPromptText("Nhập số tiền giao dịch...");
+        txtAmount.setStyle("-fx-font-size: 16; -fx-padding: 10; -fx-background-radius: 5;");
+
+        txtAmount.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal.isEmpty()) return;
+            String rawNumber = newVal.replaceAll("[^\\d]", "");
+            if (rawNumber.isEmpty()) { txtAmount.setText(""); return; }
+            try { txtAmount.setText(String.format("%,d", Long.parseLong(rawNumber))); } catch (Exception ex) { txtAmount.setText(oldVal); }
+        });
+
+        Button btnDeposit = new Button("⬇ Nạp Tiền");
+        btnDeposit.setStyle("-fx-background-color: #27ae60; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 15; -fx-padding: 10 20; -fx-cursor: hand;");
+        Button btnWithdraw = new Button("⬆ Rút Tiền");
+        btnWithdraw.setStyle("-fx-background-color: #e67e22; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 15; -fx-padding: 10 20; -fx-cursor: hand;");
+        actionBox.getChildren().addAll(txtAmount, btnDeposit, btnWithdraw);
+
+        Label lblHistTitle = new Label("Sổ nhật ký giao dịch tài chính (Nạp/Rút/Thanh toán)");
+        lblHistTitle.setStyle("-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #34495e;");
+        ListView<String> lvHistory = new ListView<>();
+        VBox.setVgrow(lvHistory, Priority.ALWAYS);
+        lvHistory.setStyle("-fx-font-size: 14; -fx-font-family: 'Consolas';");
+
+        Runnable updateHistory = () -> {
+            lvHistory.getItems().clear();
+            for(auction.model.Transaction t : walletService.getHistory(currentUser.getUserId())) {
+                String symbol = (t.getType().equals("NẠP TIỀN") || t.getType().equals("NHẬN TIỀN")) ? "+" : "-";
+                lvHistory.getItems().add(String.format("[%s] %s: %s%,.0f VNĐ -> %s",
+                        t.getTime().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")),
+                        t.getType(), symbol, Math.abs(t.getAmount()), t.getNote()));
+            }
+        };
+        updateHistory.run();
+
+        btnDeposit.setOnAction(e -> {
+            try {
+                double amt = Double.parseDouble(txtAmount.getText().replaceAll(",", ""));
+                if (walletService.deposit(currentUser, amt)) {
+                    lblBalance.setText(String.format("%,.0f VNĐ", currentUser.getBalance()));
+                    updateHistory.run(); txtAmount.clear(); showAlert("Thành công", "Đã nạp tiền vào ví điện tử thành công!");
+                }
+            } catch (Exception ex) { showAlert("Lỗi", "Mức nhập không hợp lệ!"); }
+        });
+
+        btnWithdraw.setOnAction(e -> {
+            try {
+                double amt = Double.parseDouble(txtAmount.getText().replaceAll(",", ""));
+                if (walletService.withdraw(currentUser, amt)) {
+                    lblBalance.setText(String.format("%,.0f VNĐ", currentUser.getBalance()));
+                    updateHistory.run(); txtAmount.clear(); showAlert("Thành công", "Đã lập lệnh rút tiền thành công!");
+                } else { showAlert("Thất bại", "Số dư tài khoản không đủ để thực hiện giao dịch rút tiền!"); }
+            } catch (Exception ex) { showAlert("Lỗi", "Mức nhập không hợp lệ!"); }
+        });
+
+        center.getChildren().addAll(balanceCard, actionBox, lblHistTitle, lvHistory);
+        layout.setCenter(center);
+        switchView(new StackPane(layout));
     }
 
     // =====================================================================

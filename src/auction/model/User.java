@@ -17,6 +17,11 @@ public class User {
     // THÊM MỚI: Biến kiểm soát trạng thái khóa/mở tài khoản
     private boolean isActive = true; // Mặc định tạo ra là được hoạt động (true)
 
+    // ==========================================
+    // THÊM MỚI CHO VÍ ĐIỆN TỬ: Biến lưu số dư
+    // ==========================================
+    private double balance = 0.0;
+
     // 2. CONSTRUCTOR 1: Dùng khi ĐĂNG KÝ MỚI (Tự sinh ID)
     public User(String username, String fullName, String dob, String cccd, String phone, String email, String password) {
         this.userId = UUID.randomUUID().toString(); // Tự động tạo ID cho user mới
@@ -79,6 +84,12 @@ public class User {
     public boolean isActive() { return isActive; }
     public void setActive(boolean active) { this.isActive = active; }
 
+    // ==========================================
+    // THÊM MỚI CHO VÍ ĐIỆN TỬ: Lấy và Cập nhật số dư
+    // ==========================================
+    public double getBalance() { return balance; }
+    public void setBalance(double balance) { this.balance = balance; }
+
     // 5. CÁC HÀM LOGIC
     public void login() {
         System.out.println("User đăng nhập: " + username);
@@ -96,7 +107,7 @@ public class User {
 
         // Bắt lỗi an toàn cho cả file format cũ và format mới
         if (parts.length >= 8) {
-            // Format chuẩn mới: userId|username|fullName|dob|cccd|phone|email|password|role|isActive
+            // Format chuẩn mới: userId|username|fullName|dob|cccd|phone|email|password|role|isActive|balance
             String id = parts[0];
             String user = parts[1];
             String name = parts[2];
@@ -107,8 +118,13 @@ public class User {
             String pass = parts[7];
             String role = (parts.length > 8) ? parts[8] : "BUYER"; // Mặc định là Buyer
 
-            // THÊM MỚI: Đọc trạng thái khóa từ file (nếu file cũ chưa có thì mặc định là true)
+            // Đọc trạng thái khóa từ file (nếu file cũ chưa có thì mặc định là true)
             boolean active = (parts.length > 9) ? Boolean.parseBoolean(parts[9]) : true;
+
+            // ==========================================
+            // THÊM MỚI: Đọc số dư từ ổ cứng (Bắt lỗi tương thích ngược file cũ)
+            // ==========================================
+            double bal = (parts.length > 10) ? Double.parseDouble(parts[10]) : 0.0;
 
             User u;
             // PHÂN QUYỀN: Nếu đuôi là ADMIN, tạo object Admin
@@ -120,6 +136,10 @@ public class User {
 
             // Set trạng thái hoạt động vừa đọc được cho user này
             u.setActive(active);
+
+            // Set số dư ví điện tử
+            u.setBalance(bal);
+
             return u;
 
         } else {
@@ -131,6 +151,7 @@ public class User {
     // 6. TOSTRING: Đã bổ sung lưu cả userId ở đầu, Role (BUYER) và isActive ở cuối
     @Override
     public String toString() {
-        return userId + "|" + username + "|" + fullName + "|" + dob + "|" + cccd + "|" + phone + "|" + email + "|" + password + "|BUYER|" + isActive;
+        // NỐI THÊM BIẾN BALANCE VÀO CUỐI CHUỖI ĐỂ LƯU XUỐNG FILE
+        return userId + "|" + username + "|" + fullName + "|" + dob + "|" + cccd + "|" + phone + "|" + email + "|" + password + "|BUYER|" + isActive + "|" + balance;
     }
 }

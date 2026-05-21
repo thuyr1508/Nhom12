@@ -1,2 +1,2 @@
-bccb12c4-e355-4a7e-a806-51f81be5e152|huydz|Nguyễn Trọng Huy|01/01/2007|034207013525|0915154306|huytrong534@gmail.com|123456789|BUYER|true
-ebfeb3d3-0028-4174-8f46-3af8c5df0229|Huy|Nguyễn|24/12/2006|hgfdhgdfhgdf|0215151515|dbhxcghghxfgh|123456|BUYER|true
+bccb12c4-e355-4a7e-a806-51f81be5e152|huydz|Nguyễn Trọng Huy|01/01/2007|034207013525|0915154306|huytrong534@gmail.com|123456789|BUYER|true|0.0
+df969a79-414b-4713-88f0-724498dedcdd|Huy|Nguyễn Trọng Huy|24/12/2006|034207241206|0399364089|huytrongsn2007@gmail.com|123456|BUYER|true|0.0
