@@ -259,7 +259,7 @@ public class AuctionApp extends Application {
         });
 
         // ==========================================
-        // PHÂN QUYỀN: ẨN NÚT NẾU LÀ ADMIN, HIỆN NÚT QUẢN LÝ TÀI KHOẢN
+        // PHÂN QUYỀN: ẨN VÍ ĐIỆN TỬ NẾU LÀ ADMIN, HIỆN NÚT QUẢN LÝ TÀI KHOẢN
         // ==========================================
         if (currentUser instanceof auction.model.Admin) {
             btnAddProduct.setVisible(false);
@@ -269,10 +269,10 @@ public class AuctionApp extends Application {
             btnManageUsers.setStyle("-fx-background-color: #8e44ad; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
             btnManageUsers.setOnAction(e -> showUserManagement());
 
-            // Gắn thanh Search vào giao diện Admin
+            // Gắn thanh Search vào giao diện Admin (LOẠI BỎ btnWallet Ở ĐÂY NHƯ YÊU CẦU)
             header.getChildren().addAll(lblWelcome, spacer, txtSearch, clockBox, btnManageUsers, btnLogout);
         } else {
-            // Gắn thanh Search vào giao diện User
+            // Gắn thanh Search vào giao diện User (GIỮ LẠI btnWallet Ở ĐÂY CHO NGƯỜI DÙNG)
             header.getChildren().addAll(lblWelcome, spacer, txtSearch, clockBox, btnWallet, btnAddProduct, btnLogout);
         }
 
@@ -1333,8 +1333,15 @@ public class AuctionApp extends Application {
                 lblError
         );
 
-        // Kéo dài Scene ra một chút vì chúng ta vừa thêm hàng mới
-        Scene scene = new Scene(vbox, 480, 780);
+        // ========================================================
+        // BỌC VBOX VÀO SCROLLPANE ĐỂ HIỆN THANH CUỘN TRÊN MÀN NHỎ
+        // ========================================================
+        ScrollPane scrollPane = new ScrollPane(vbox);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background: white; -fx-background-color: transparent; -fx-border-color: transparent;");
+
+        // Đổi Scene nhận scrollPane thay vì vbox
+        Scene scene = new Scene(scrollPane, 500, 650); // Giảm chiều cao xuống một chút cho vừa các màn hình laptop
         dialogStage.setScene(scene);
         dialogStage.show();
     }
