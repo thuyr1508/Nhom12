@@ -1,10 +1,12 @@
 package auction.model;
 
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 public class User {
-    // 1. KHAI BÁO BIẾN: Thống nhất lại toàn bộ
+
+    // ==========================================
+    // 1. THUỘC TÍNH CƠ BẢN
+    // ==========================================
     private String userId;
     private String username;
     private String fullName;
@@ -14,17 +16,33 @@ public class User {
     private String email;
     private String password;
 
-    // THÊM MỚI: Biến kiểm soát trạng thái khóa/mở tài khoản
-    private boolean isActive = true; // Mặc định tạo ra là được hoạt động (true)
+    // ==========================================
+    // 2. TRẠNG THÁI TÀI KHOẢN
+    // ==========================================
+    private boolean isActive = true;
 
     // ==========================================
-    // THÊM MỚI CHO VÍ ĐIỆN TỬ: Biến lưu số dư
+    // 3. VÍ ĐIỆN TỬ
     // ==========================================
     private double balance = 0.0;
 
-    // 2. CONSTRUCTOR 1: Dùng khi ĐĂNG KÝ MỚI (Tự sinh ID)
-    public User(String username, String fullName, String dob, String cccd, String phone, String email, String password) {
-        this.userId = UUID.randomUUID().toString(); // Tự động tạo ID cho user mới
+    // ==========================================
+    // 4. ẢNH ĐẠI DIỆN USER
+    // ==========================================
+    private String imagePath;
+
+    // ==========================================
+    // CONSTRUCTOR ĐĂNG KÝ
+    // ==========================================
+    public User(String username,
+                String fullName,
+                String dob,
+                String cccd,
+                String phone,
+                String email,
+                String password) {
+
+        this.userId = UUID.randomUUID().toString();
         this.username = username;
         this.fullName = fullName;
         this.dob = dob;
@@ -32,18 +50,39 @@ public class User {
         this.phone = phone;
         this.email = email;
         this.password = password;
+
+        // mặc định ảnh user
+        this.imagePath = "default-user.png";
     }
 
-    // 3. CONSTRUCTOR 2: Dùng cho đăng nhập/đăng ký nhanh của nhóm
-    public User(String username, String email, String password) {
+    // ==========================================
+    // CONSTRUCTOR ĐĂNG NHẬP NHANH
+    // ==========================================
+    public User(String username,
+                String email,
+                String password) {
+
         this.userId = UUID.randomUUID().toString();
         this.username = username;
         this.email = email;
         this.password = password;
+
+        this.imagePath = "default-user.png";
     }
 
-    // THÊM MỚI: CONSTRUCTOR 3 - Dùng khi ĐỌC TỪ FILE (Để giữ nguyên ID cũ không bị đổi)
-    public User(String userId, String username, String fullName, String dob, String cccd, String phone, String email, String password) {
+    // ==========================================
+    // CONSTRUCTOR ĐỌC FILE
+    // ==========================================
+    public User(String userId,
+                String username,
+                String fullName,
+                String dob,
+                String cccd,
+                String phone,
+                String email,
+                String password,
+                String imagePath) {
+
         this.userId = userId;
         this.username = username;
         this.fullName = fullName;
@@ -52,13 +91,21 @@ public class User {
         this.phone = phone;
         this.email = email;
         this.password = password;
+        this.imagePath = imagePath;
     }
 
-    // 4. GETTER & SETTER
-    public String getUserId() { return userId; }
-    public String getUsername() { return username; }
+    // ==========================================
+    // GETTER
+    // ==========================================
 
-    //Dùng trong hệ thống đấu giá
+    public String getUserId() {
+        return userId;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
     public String getFullName() {
         if (fullName == null || fullName.trim().isEmpty()) {
             return "Chưa cập nhật";
@@ -66,31 +113,89 @@ public class User {
         return fullName;
     }
 
-    //Dùng cho hệ thống đấu giá
     public String getDob() {
         if (dob == null || dob.trim().isEmpty()) {
             return "Chưa cập nhật";
         }
         return dob;
     }
-    public String getCccd() { return cccd; }
-    public String getPhone() { return phone; }
-    public String getEmail() { return email; }
-    public String getPassword() { return password; }
 
-    public void setPassword(String password) { this.password = password; }
+    public String getCccd() {
+        return cccd;
+    }
 
-    // THÊM MỚI: Getter và Setter cho trạng thái hoạt động
-    public boolean isActive() { return isActive; }
-    public void setActive(boolean active) { this.isActive = active; }
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public boolean isActive() {
+        return isActive;
+    }
+
+    public double getBalance() {
+        return balance;
+    }
+
+    public String getImagePath() {
+        return imagePath;
+    }
 
     // ==========================================
-    // THÊM MỚI CHO VÍ ĐIỆN TỬ: Lấy và Cập nhật số dư
+    // SETTER
     // ==========================================
-    public double getBalance() { return balance; }
-    public void setBalance(double balance) { this.balance = balance; }
 
-    // 5. CÁC HÀM LOGIC
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public void setActive(boolean active) {
+        isActive = active;
+    }
+
+    public void setBalance(double balance) {
+        this.balance = balance;
+    }
+
+    public void setImagePath(String imagePath) {
+        this.imagePath = imagePath;
+    }
+
+    // ==========================================
+    // CẬP NHẬT THÔNG TIN USER
+    // ==========================================
+    public void updateProfile(String fullName,
+                              String phone,
+                              String email,
+                              String imagePath) {
+
+        if (fullName != null && !fullName.trim().isEmpty()) {
+            this.fullName = fullName;
+        }
+
+        if (phone != null && !phone.trim().isEmpty()) {
+            this.phone = phone;
+        }
+
+        if (email != null && !email.trim().isEmpty()) {
+            this.email = email;
+        }
+
+        if (imagePath != null && !imagePath.trim().isEmpty()) {
+            this.imagePath = imagePath;
+        }
+    }
+
+    // ==========================================
+    // LOGIN / LOGOUT
+    // ==========================================
     public void login() {
         System.out.println("User đăng nhập: " + username);
     }
@@ -99,15 +204,15 @@ public class User {
         System.out.println("User đăng xuất: " + username);
     }
 
-    // ==========================================================
-    // THÊM MỚI: HÀM ĐỌC DỮ LIỆU TỪ FILE VÀ PHÂN QUYỀN
-    // ==========================================================
+    // ==========================================
+    // ĐỌC DỮ LIỆU TỪ FILE
+    // ==========================================
     public static User fromFileString(String line) {
+
         String[] parts = line.split("\\|");
 
-        // Bắt lỗi an toàn cho cả file format cũ và format mới
         if (parts.length >= 8) {
-            // Format chuẩn mới: userId|username|fullName|dob|cccd|phone|email|password|role|isActive|balance
+
             String id = parts[0];
             String user = parts[1];
             String name = parts[2];
@@ -116,42 +221,57 @@ public class User {
             String p = parts[5];
             String mail = parts[6];
             String pass = parts[7];
-            String role = (parts.length > 8) ? parts[8] : "BUYER"; // Mặc định là Buyer
 
-            // Đọc trạng thái khóa từ file (nếu file cũ chưa có thì mặc định là true)
-            boolean active = (parts.length > 9) ? Boolean.parseBoolean(parts[9]) : true;
+            String role = (parts.length > 8)
+                    ? parts[8]
+                    : "BUYER";
 
-            // ==========================================
-            // THÊM MỚI: Đọc số dư từ ổ cứng (Bắt lỗi tương thích ngược file cũ)
-            // ==========================================
-            double bal = (parts.length > 10) ? Double.parseDouble(parts[10]) : 0.0;
+            boolean active = (parts.length > 9)
+                    ? Boolean.parseBoolean(parts[9])
+                    : true;
+
+            double bal = (parts.length > 10)
+                    ? Double.parseDouble(parts[10])
+                    : 0.0;
+
+            String image = (parts.length > 11)
+                    ? parts[11]
+                    : "default-user.png";
 
             User u;
-            // PHÂN QUYỀN: Nếu đuôi là ADMIN, tạo object Admin
+
             if ("ADMIN".equalsIgnoreCase(role)) {
                 u = new Admin(id, user, name, d, cId, p, mail, pass);
             } else {
-                u = new User(id, user, name, d, cId, p, mail, pass);
+                u = new User(id, user, name, d, cId, p, mail, pass, image);
             }
 
-            // Set trạng thái hoạt động vừa đọc được cho user này
             u.setActive(active);
-
-            // Set số dư ví điện tử
             u.setBalance(bal);
+            u.setImagePath(image);
 
             return u;
-
-        } else {
-            // Format cũ của bạn: username|fullName|dob|cccd|phone|email|password
-            return new User(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]);
         }
+
+        return null;
     }
 
-    // 6. TOSTRING: Đã bổ sung lưu cả userId ở đầu, Role (BUYER) và isActive ở cuối
+    // ==========================================
+    // LƯU FILE
+    // ==========================================
     @Override
     public String toString() {
-        // NỐI THÊM BIẾN BALANCE VÀO CUỐI CHUỖI ĐỂ LƯU XUỐNG FILE
-        return userId + "|" + username + "|" + fullName + "|" + dob + "|" + cccd + "|" + phone + "|" + email + "|" + password + "|BUYER|" + isActive + "|" + balance;
+
+        return userId + "|" +
+                username + "|" +
+                fullName + "|" +
+                dob + "|" +
+                cccd + "|" +
+                phone + "|" +
+                email + "|" +
+                password + "|BUYER|" +
+                isActive + "|" +
+                balance + "|" +
+                imagePath;
     }
 }
