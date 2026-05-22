@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class UserRepository {
-    private final String FILE_PATH = "users.txt";
+    private final String FILE_PATH = "database/users.txt";
 
     // Danh sách lưu trữ tạm thời trên RAM (Của nhóm)
     private List<User> users = new ArrayList<>();
