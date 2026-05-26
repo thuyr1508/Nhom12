@@ -59,9 +59,10 @@ public class AuctionApp extends Application {
 
         // KÍCH HOẠT FIREBASE
         FirebaseConfig.initFirebase();
-        // Bật lưới nghe sản phẩm: Cứ có máy khác đăng hoặc xóa là chợ tự refresh
-        ProductRepository.setOnDataChanged(() -> {
-            if (stage.getScene() != null && stage.getTitle().contains("Sàn Giao Dịch")) {
+        // Bật lưới nghe sản phẩm: Cứ có máy khác đăng, xóa hoặc duyệt là tự refresh
+        auction.repository.ProductRepository.setOnDataChanged(() -> {
+            if (stage.getScene() != null) {
+                // Bất chấp đang ở Chợ hay Lịch sử, hễ Firebase thay đổi là vẽ lại giao diện mới nhất!
                 showMainDashboard();
             }
         });

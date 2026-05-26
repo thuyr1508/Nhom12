@@ -181,4 +181,22 @@ public class ProductService {
         //Gọi BidService xử lý
         return bidService.getWinnerInfo(product);
     }
+    // ==========================================
+    // DUYỆT SẢN PHẨM (Dành cho Admin)
+    // ==========================================
+    public void approveProduct(String proId) {
+        Product product = auction.repository.ProductRepository.findById(proId);
+        if (product != null) {
+            // Đổi trạng thái từ PENDING (Chờ duyệt) sang OPEN (Mở bán/Đã duyệt)
+            // (Nếu Enum của ông là APPROVED thì ông đổi chữ OPEN thành APPROVED nhé)
+            product.setStatus(auction.mode.ProductStatus.OPEN);
+
+            // Lệnh tối quan trọng: Đẩy trạng thái mới lên Firebase để tất cả các máy đều thấy
+            auction.repository.ProductRepository.saveProduct(product);
+
+            System.out.println("✅ Đã duyệt sản phẩm và đồng bộ mây thành công: " + product.getProName());
+        } else {
+            throw new IllegalArgumentException("Không tìm thấy sản phẩm để duyệt!");
+        }
+    }
 }
