@@ -24,23 +24,18 @@ public class Product {
     private String sellerId;
 
     //Khởi tạo constructor (Đã bổ sung imagePath và sellerId)
-    public Product(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, String imagePath, String sellerId) {
-        this.proId = UUID.randomUUID().toString();
+    // Constructor đầy đủ 9 biến dùng để thêm sản phẩm mới
+    public Product(String proId, String proName, String proType, String description, double startPrice, java.time.LocalDateTime startTime, java.time.LocalDateTime endTime, String sellerId, String imagePath) {
+        this.proId = proId;
         this.proName = proName;
         this.proType = proType;
         this.description = description;
-
         this.startPrice = startPrice;
-        this.currentPrice = startPrice;
-
+        this.currentPrice = startPrice; // Khi mới tạo, giá hiện tại bằng giá khởi điểm
         this.startTime = startTime;
         this.endTime = endTime;
-
-        this.status = ProductStatus.PENDING;
-
-        // Gán giá trị mới
-        this.imagePath = imagePath;
         this.sellerId = sellerId;
+        this.imagePath = imagePath;
     }
 
     // Constructor đọc từ file (giữ nguyên ID khi tải lại app) - Đã bổ sung imagePath và sellerId
@@ -60,9 +55,12 @@ public class Product {
         this.sellerId = sellerId;
     }
 
+
+
     //Chuyển dữ liệu từ String trong .txt -> object
     public static Product fromFileString(String line) {
         String[] parts = line.split("\\|");
+
 
         // THÊM MỚI: Xử lý an toàn trường hợp file cũ chưa có ảnh và ID người bán
         String imgPath = (parts.length > 9) ? parts[9] : "NONE";
@@ -97,20 +95,30 @@ public class Product {
 
     //Update trạng thái sản phẩm
     public void updateStatus() {
-        if (status != ProductStatus.APPROVED && status != ProductStatus.OPEN) return;
+        // NGĂN CHẶN CẬP NHẬT NẾU ĐANG CHỜ DUYỆT HOẶC ĐÃ CHỐT SỔ (PAID/CANCELED/REJECTED)
+        if (status == ProductStatus.PENDING || status == ProductStatus.PAID || status == ProductStatus.CANCELED || status == ProductStatus.REJECTED) {
+            return;
+        }
 
-        //Thời gian hiện tại
         LocalDateTime now = LocalDateTime.now();
 
         if (now.isBefore(startTime)) {
             status = ProductStatus.APPROVED;
         } else if (now.isAfter(endTime)) {
-            status = ProductStatus.CLOSED;
+            long minutesPassed = java.time.Duration.between(endTime, now).toMinutes();
+            if (minutesPassed >= 60) {
+                status = ProductStatus.CANCELED; // Quá 1 tiếng không thanh toán -> Hủy
+            } else {
+                status = ProductStatus.CLOSED;   // Trong vòng 1 tiếng -> Chờ thanh toán
+            }
         } else {
             status = ProductStatus.OPEN;
         }
     }
 
+    public void setStatus(ProductStatus status) {
+        this.status = status;
+    }
     //Gọi thuộc tính cơ bản
     public String getProId() {return proId;}
     public String getProName() {return proName;}

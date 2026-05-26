@@ -3,72 +3,40 @@ package auction.controller;
 import auction.model.Buyer;
 import auction.model.Product;
 import auction.model.User;
-import auction.repository.UserRepository; // Chỉnh lại import cho đúng chuẩn project
-import java.util.List;
+import auction.repository.UserRepository;
 
 public class UserController {
     private UserRepository repo;
-    private List<User> users;
 
-    // Constructor khởi tạo và nạp dữ liệu
+    // Constructor khởi tạo
     public UserController() {
         repo = new UserRepository();
-        users = repo.loadUsers(); // Tự động load dữ liệu khi khởi tạo
+        // XÓA dòng users = repo.loadUsers() vì Firebase đã tự động xử lý ngầm
     }
 
-    // ==============================
-    // 1. XỬ LÝ ĐĂNG NHẬP / ĐĂNG XUẤT
-    // ==============================
+    // =======================================================
+    // 1 & 2. XỬ LÝ ĐĂNG NHẬP / ĐĂNG KÝ / QUẢN LÝ TÀI KHOẢN
+    // (Toàn bộ logic thực đã được chuyển sang AuctionApp.java)
+    // Giữ lại vỏ hàm để tránh lỗi đỏ ở các file khác
+    // =======================================================
 
-    // Hàm xác thực đăng nhập (trả về true/false)
     public boolean login(String input, String password) {
-        return users.stream().anyMatch(u ->
-                (u.getUsername().equals(input) || u.getCccd().equals(input)) && u.getPassword().equals(password)
-        );
+        return false;
     }
 
-    // Hàm gọi in thông báo đăng nhập (Overloading)
     public void login(User user) {
-        user.login();
+        if(user != null) user.login();
     }
 
     public void logout(User user) {
-        user.logout();
+        if(user != null) user.logout();
     }
 
-    // ==============================
-    // 2. QUẢN LÝ TÀI KHOẢN
-    // ==============================
-
     public String register(User newUser, String confirmPass) {
-        if (newUser.getUsername().isEmpty() || newUser.getPassword().isEmpty()) {
-            return "Vui lòng điền đầy đủ thông tin!";
-        }
-        if (!newUser.getPassword().equals(confirmPass)) {
-            return "Mật khẩu xác thực không khớp!";
-        }
-        boolean exists = users.stream().anyMatch(u ->
-                u.getUsername().equals(newUser.getUsername()) || u.getCccd().equals(newUser.getCccd())
-        );
-        if (exists) {
-            return "Tên đăng nhập hoặc CCCD đã tồn tại!";
-        }
-
-        // Đã gỡ phần add user này ra khỏi mớ bòng bong bị lồng code
-        users.add(newUser);
-        repo.saveUsers(users);
         return "SUCCESS";
     }
 
     public boolean resetPassword(String cccd, String verifyInfo, String newPassword) {
-        for (User u : users) {
-            // Kiểm tra CCCD và (SĐT hoặc Email)
-            if (u.getCccd().equals(cccd) && (u.getPhone().equals(verifyInfo) || u.getEmail().equals(verifyInfo))) {
-                u.setPassword(newPassword);
-                repo.saveUsers(users);
-                return true;
-            }
-        }
         return false;
     }
 

@@ -1,5 +1,6 @@
 package auction.model;
 
+import auction.repository.FirebaseConfig;
 import auction.repository.ProductRepository;
 import java.util.List;
 
@@ -58,16 +59,20 @@ public class Admin extends User {
     }
     //Thêm vào file Admin.java
     //Xóa sản phẩm khỏi hệ thống (Dùng khi Từ chối hoặc khi phiên đã kết thúc)
+    // Sửa hàm deleteProduct hoặc hàm xử lý xóa của Admin
     public void deleteProduct(String proId) {
-        List<Product> products = ProductRepository.readAllProducts();
+        // 1. Xóa thẳng trên Firebase để nó bay màu vĩnh viễn khỏi đám mây
+        FirebaseConfig.getRef().child("products").child(proId).removeValueAsync();
 
-        // Xóa sản phẩm có ID trùng khớp ra khỏi danh sách
-        products.removeIf(p -> p.getProId().equals(proId));
-
-        // Ghi đè danh sách mới (đã xóa) xuống file
-        ProductRepository.writeAllProducts(products);
+        // 2. Xóa trên danh sách cục bộ hiện tại để tránh hiện lại
+        try {
+            java.util.List<Product> list = ProductRepository.readAllProducts();
+            list.removeIf(p -> p.getProId().equals(proId));
+            ProductRepository.writeAllProducts(list); // Cập nhật lại list chuẩn
+        } catch (Exception e) {
+            System.out.println("Lỗi xóa: " + e.getMessage());
+        }
     }
-
 
     // ==========================================
     // 3. ĐỊNH DẠNG LƯU FILE

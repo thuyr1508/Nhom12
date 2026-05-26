@@ -1,44 +1,27 @@
 package auction.utils;
 
 import java.io.File;
-import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.util.UUID;
+import java.util.Base64;
 
 public class ImageUtils {
-    private static final String IMAGE_FOLDER = "database/images/";
 
-    //Copy ảnh vào thư mục project
+    // Đọc file ảnh từ máy tính và biến thành chuỗi Base64
     public static String saveImage(File selectedImage) {
-        if (selectedImage == null) {
-            return null;
+        if (selectedImage == null || !selectedImage.exists()) {
+            return "NONE";
         }
 
         try {
-            //Tạo folder nếu chưa có
-            File folder = new File(IMAGE_FOLDER);
+            // Đọc toàn bộ dung lượng bức ảnh
+            byte[] fileContent = Files.readAllBytes(selectedImage.toPath());
 
-            if (!folder.exists()) {
-                folder.mkdirs();
-            }
+            // Mã hóa thành chuỗi văn bản để nhét vừa vào Firebase
+            return Base64.getEncoder().encodeToString(fileContent);
 
-            //Đổi tên file tránh trùng
-            String newFileName = UUID.randomUUID() + "_" + selectedImage.getName();
-
-            File destination = new File(IMAGE_FOLDER + newFileName);
-
-            //Copy file
-            Files.copy(selectedImage.toPath(),
-                    destination.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING);
-
-            //Trả về path để lưu
-            return destination.getPath();
-
-        } catch (IOException e) {
+        } catch (Exception e) {
             e.printStackTrace();
-            return null;
+            return "NONE";
         }
     }
 }

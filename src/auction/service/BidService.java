@@ -8,7 +8,6 @@ import auction.exception.*;
 import auction.mode.ProductStatus;
 
 import auction.model.BidTransaction;
-import auction.model.Notification;
 import auction.model.Product;
 import auction.model.User;
 
@@ -22,6 +21,7 @@ import java.util.Set;
 
 // XỬ LÝ BID
 public class BidService {
+
     private final BidRepository bidRepository;
     private final RealtimeService realtimeService;
     private final AuctionEventPublisher eventPublisher;
@@ -42,6 +42,7 @@ public class BidService {
                       AuctionEventPublisher eventPublisher,
                       UserRepository userRepository,
                       NotificationService notificationService) {
+
         this.bidRepository = bidRepository;
         this.realtimeService = realtimeService;
         this.eventPublisher = eventPublisher;
@@ -51,26 +52,36 @@ public class BidService {
 
     // ĐẶT BID
     public BidResult placeBid(Product product, String bidderId, double amount) {
+
         // check sản phẩm
         if (product == null) {
             throw new ProductNotFoundException();
         }
+
         synchronized (product) {
+
             // update trạng thái
             product.updateStatus();
 
             // check đã đóng
             if (product.getStatus() == ProductStatus.CLOSED) {
+
                 // lấy bid mới nhất (người đang thắng cuối cùng)
-                BidTransaction winnerBid = bidRepository.findLatestByProductId(product.getProId());
+                BidTransaction winnerBid =
+                        bidRepository.findLatestByProductId(product.getProId());
 
                 // nếu có người thắng
                 if (winnerBid != null) {
-                    eventPublisher.publishAuctionResultEvent(new AuctionResultEvent(product,
-                            winnerBid.getBidderId(), // người thắng
-                            winnerBid.getAmount() // giá thắng cuối cùng
-                    ));
+
+                    eventPublisher.publishAuctionResultEvent(
+                            new AuctionResultEvent(
+                                    product,
+                                    winnerBid.getBidderId(),
+                                    winnerBid.getAmount()
+                            )
+                    );
                 }
+
                 throw new ProductAuctionClosedException();
             }
 
@@ -79,7 +90,7 @@ public class BidService {
                 throw new ProductNotActiveException(product.getProId());
             }
 
-            //Check thời gian
+            // check thời gian
             if (LocalDateTime.now().isBefore(product.getStartTime())) {
                 throw new ProductNotActiveException(product.getProId());
             }
@@ -91,21 +102,30 @@ public class BidService {
 
             // check giá thấp
             if (amount <= product.getCurrentPrice()) {
-                throw new BidTooLowException(amount, product.getCurrentPrice());
+                throw new BidTooLowException(
+                        amount,
+                        product.getCurrentPrice()
+                );
             }
 
             // check concurrent
-            // lấy bid mới nhất trong hệ thống
-            BidTransaction latestBid = bidRepository.findLatestByProductId(product.getProId());
+            BidTransaction latestBid =
+                    bidRepository.findLatestByProductId(product.getProId());
 
             // Nếu có người bid trước đó với giá cao hơn → từ chối
             if (latestBid != null) {
-                double actualPrice = latestBid.getAmount(); // giá thật hiện tại
-                double expectedPrice = product.getCurrentPrice(); // giá mà user đang thấy
 
-                // nếu giá mà user gửi <= giá thật -> dữ liệu đã cũ
+                double actualPrice = latestBid.getAmount();
+                double expectedPrice = product.getCurrentPrice();
+
+                // nếu giá user gửi <= giá thật -> dữ liệu đã cũ
                 if (amount <= actualPrice) {
-                    throw new StaleBidException(amount, expectedPrice, actualPrice);
+
+                    throw new StaleBidException(
+                            amount,
+                            expectedPrice,
+                            actualPrice
+                    );
                 }
             }
 
@@ -117,27 +137,45 @@ public class BidService {
                     LocalDateTime.now()
             );
 
-            // lưu
+            // lưu bid
             bidRepository.save(bid);
 
             // update giá
             product.setCurrentPrice(amount);
 
+            // =========================
             // ANTI-SNIPING
+            // =========================
+
+            LocalDateTime now = LocalDateTime.now();
+
             long secondsLeft = Duration.between(
-                    LocalDateTime.now(),
+                    now,
                     product.getEndTime()
             ).getSeconds();
 
-            // Nếu trong X giây cuối → gia hạn
-            if (secondsLeft <= Extend_Threshold) {
-                product.setEndTime(product.getEndTime().plusSeconds(Extend_Time));
+            // Nếu đang trong X giây cuối thì gia hạn
+            if (secondsLeft <= Extend_Threshold
+                    && secondsLeft > 0) {
+
+                // cộng thêm thời gian
+                product.setEndTime(
+                        product.getEndTime()
+                                .plusSeconds(Extend_Time)
+                );
             }
 
-            //EVENT
-            // Có bid mới → gửi thông báo cho toàn hệ thống
+            // =========================
+            // EVENT
+            // =========================
+
+            // Có bid mới → gửi realtime
             eventPublisher.publishBidEvent(
-                    new BidEvent(product, bidderId, amount)
+                    new BidEvent(
+                            product,
+                            bidderId,
+                            amount
+                    )
             );
 
             return new BidResult(
@@ -151,20 +189,27 @@ public class BidService {
 
     //Lấy bid cao nhất
     public BidTransaction findHighestBid(String productId) {
-        List<BidTransaction> bids = bidRepository.findByProductId(productId);
+
+        List<BidTransaction> bids =
+                bidRepository.findByProductId(productId);
 
         BidTransaction highestBid = null;
 
         for (BidTransaction bid : bids) {
-            if (highestBid == null || bid.getAmount() > highestBid.getAmount()) {
+
+            if (highestBid == null
+                    || bid.getAmount() > highestBid.getAmount()) {
+
                 highestBid = bid;
             }
         }
+
         return highestBid;
     }
 
     //Lấy thông tin người thắng
     public WinnerInfo getWinnerInfo(Product product) {
+
         //Update trạng thái
         product.updateStatus();
 
@@ -174,7 +219,8 @@ public class BidService {
         }
 
         //Lấy bid cao nhất
-        BidTransaction highestBid = findHighestBid(product.getProId());
+        BidTransaction highestBid =
+                findHighestBid(product.getProId());
 
         //Không có ai bid
         if (highestBid == null) {
@@ -182,24 +228,23 @@ public class BidService {
         }
 
         //Tìm user thắng
-        User winner = userRepository.findById(highestBid.getBidderId());
+        User winner =
+                userRepository.findById(highestBid.getBidderId());
+
         if (winner == null) {
             return null;
         }
 
-        /* Chỉ trả:
-        - fullName
-        - dob
-        - winningAmount
-         */
         return new WinnerInfo(
                 winner.getFullName(),
                 winner.getDob(),
-                highestBid.getAmount());
+                highestBid.getAmount()
+        );
     }
 
     //Auction đóng
     public void handleAuctionClose(Product product) {
+
         //Đã gửi rồi
         if (notifiedProducts.contains(product.getProId())) {
             return;
@@ -213,10 +258,20 @@ public class BidService {
         }
 
         //Tạo message
-        String message = "Sản phẩm " + product.getProName() + " đã được " + winnerInfo.getWinnerFullName() + " đấu giá thành công với mức giá " + winnerInfo.getWinningAmount() + " đồng!";
+        String message =
+                "Sản phẩm "
+                        + product.getProName()
+                        + " đã được "
+                        + winnerInfo.getWinnerFullName()
+                        + " đấu giá thành công với mức giá "
+                        + winnerInfo.getWinningAmount()
+                        + " đồng!";
 
         //Gửi seller
-        notificationService.sendNotification(product.getSellerId(), message);
+        notificationService.sendNotification(
+                product.getSellerId(),
+                message
+        );
 
         //Đánh dấu đã gửi
         notifiedProducts.add(product.getProId());

@@ -2,20 +2,16 @@ package auction.service;
 
 import auction.dto.AuctionRoomItem;
 import auction.dto.WinnerInfo;
-
 import auction.mode.ProductStatus;
-
 import auction.model.Product;
 import auction.model.User;
-
+import auction.repository.FirebaseConfig;
 import auction.repository.ProductRepository;
 import auction.repository.UserRepository;
-
 import auction.utils.ImageUtils;
 
 import java.io.File;
 import java.time.LocalDateTime;
-
 import java.util.List;
 import java.util.ArrayList;
 
@@ -36,53 +32,53 @@ public class ProductService {
     }
 
     //Hàm để Gui gọi
-    //Thêm sản phẩm (ĐÃ NÂNG CẤP: Nhận thêm đường dẫn ảnh và ID người bán)
+    // Thêm sản phẩm (Đã sửa lỗi đồng bộ định dạng Ngày tháng)
     public void createProduct(String proName, String proType, String description, double startPrice, LocalDateTime startTime, LocalDateTime endTime, File selectedImage, String sellerId) {
 
-        //Xác thực dữ liệu
+        // Xác thực dữ liệu (Giữ nguyên)
         if (proName == null || proName.trim().isEmpty()) {
             throw new IllegalArgumentException("Tên sản phẩm không được để trống");
         }
-
         if (startPrice <= 0) {
             throw new IllegalArgumentException("Giá khởi điểm không hợp lệ!");
         }
-
         if (startTime.isAfter(endTime)) {
             throw new IllegalArgumentException("Thời gian bắt đầu không hợp lệ!");
         }
 
-        //Lưu ảnh vào database/images
-        String imagePath = ImageUtils.saveImage(selectedImage);
+        // Xử lý lưu ảnh (Giữ nguyên)
+        String imagePath = "NONE";
+        if (selectedImage != null) {
+            try {
+                imagePath = ImageUtils.saveImage(selectedImage);
+            } catch (Exception e) {
+                System.out.println("Lỗi khi lưu ảnh: " + e.getMessage());
+            }
+        }
 
-        //Tạo object Product (Truyền thêm imagePath và sellerId vào Constructor)
-        Product product = new Product(proName, proType, description, startPrice, startTime, endTime, imagePath, sellerId);
+        // Tạo ID duy nhất bằng thời gian thực
+        String proId = "PROD_" + System.currentTimeMillis();
 
-        //Lưu file
+        // Tạo object Product
+        Product product = new Product(proId, proName, proType, description, startPrice, startTime, endTime, sellerId, imagePath);
+
+        // Đặt trạng thái mặc định là CHỜ DUYỆT
+        product.setStatus(ProductStatus.PENDING);
+
+        // CHỮA LỖI CHỐT HẠ Ở ĐÂY:
+        // Gọi hàm saveProduct của ông để nó tự động bóc tách thành Map String chuẩn gửi lên Firebase
         ProductRepository.saveProduct(product);
     }
 
-    //Xóa sản phẩm
+    //Xóa sản phẩm (ĐÃ CHUYỂN SANG XÓA TRÊN FIREBASE)
     public void deleteProduct(String proId) {
         // Kiểm tra ID hợp lệ
         if (proId == null || proId.trim().isEmpty()) {
             throw new IllegalArgumentException("ID sản phẩm không hợp lệ!");
         }
 
-        //Kiểm tra tồn tại
-        Product product = ProductRepository.findById(proId);
-        if (product == null) {
-            throw new IllegalArgumentException("Không tìm thấy sản phẩm!");
-        }
-
-        //Đọc danh sách sản phẩm
-        List<Product> products = ProductRepository.readAllProducts();
-
-        //Xóa sản phẩm
-        products.removeIf(p -> p.getProId().equals(proId));
-
-        //Ghi đè file
-        ProductRepository.writeAllProducts(products);
+        // Xóa thẳng trên đám mây Firebase (File ProductRepository sẽ tự động lắng nghe và cập nhật danh sách RAM)
+        FirebaseConfig.getRef().child("products").child(proId).removeValueAsync();
     }
 
     //Lấy danh sách sản phẩm
@@ -119,7 +115,16 @@ public class ProductService {
         if (keyword == null || keyword.trim().isEmpty()) {
             return ProductRepository.readAllProducts(); //Không nhập gì thì trả hết danh sách sản phẩm
         }
-        return ProductRepository.searchByName(keyword);
+
+        // Tinh chỉnh tìm kiếm tương thích với dữ liệu realtime
+        List<Product> result = new ArrayList<>();
+        String lowerKeyword = keyword.toLowerCase().trim();
+        for (Product p : ProductRepository.readAllProducts()) {
+            if (p.getProName().toLowerCase().contains(lowerKeyword)) {
+                result.add(p);
+            }
+        }
+        return result;
     }
 
     //Lấy dữ liệu hiển thị trong phòng đấu

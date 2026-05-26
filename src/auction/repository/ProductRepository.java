@@ -1,134 +1,131 @@
 package auction.repository;
 
 import auction.model.Product;
+import auction.mode.ProductStatus;
+import com.google.firebase.database.*;
+import javafx.application.Platform;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.io.*;
 
 public class ProductRepository {
-    //Khai báo đường dẫn
-    private static final String FILE_PATH = "database/products.txt";
+    private static final DatabaseReference prodRef = FirebaseConfig.getRef().child("products");
+    private static List<Product> productsList = new ArrayList<>();
+    private static Runnable onDataChangedCallback;
 
-    //Lưu sản phẩm
+    // =========================================================================
+    // 1. CƠ CHẾ ĐÁM MÂY: Bật lắng nghe 1 lần duy nhất (Static method)
+    // =========================================================================
+    public static void startRealtimeProductSync() {
+        prodRef.addValueEventListener(new ValueEventListener() {
+            @Override
+            public void onDataChange(DataSnapshot dataSnapshot) {
+                List<Product> newList = new ArrayList<>();
+                for (DataSnapshot snapshot : dataSnapshot.getChildren()) {
+                    try {
+                        String proId = snapshot.child("proId").getValue(String.class);
+                        String proName = snapshot.child("proName").getValue(String.class);
+                        String proType = snapshot.child("proType").getValue(String.class);
+                        String description = snapshot.child("description").getValue(String.class);
+                        String statusStr = snapshot.child("status").getValue(String.class);
+                        Double startPrice = snapshot.child("startPrice").getValue(Double.class);
+                        Double currentPrice = snapshot.child("currentPrice").getValue(Double.class);
+                        String startTimeStr = snapshot.child("startTime").getValue(String.class);
+                        String endTimeStr = snapshot.child("endTime").getValue(String.class);
+                        String imagePath = snapshot.child("imagePath").getValue(String.class);
+                        String sellerId = snapshot.child("sellerId").getValue(String.class);
+
+                        Product p = new Product(
+                                proId, proName, proType, description,
+                                ProductStatus.valueOf(statusStr),
+                                startPrice, currentPrice,
+                                LocalDateTime.parse(startTimeStr),
+                                LocalDateTime.parse(endTimeStr),
+                                "NONE".equals(imagePath) ? null : imagePath,
+                                "NONE".equals(sellerId) ? null : sellerId
+                        );
+                        newList.add(p);
+                    } catch (Exception ex) {
+                        System.out.println("Lỗi parse sản phẩm từ Cloud: " + ex.getMessage());
+                    }
+                }
+                productsList = newList;
+                System.out.println("🔄 Đã đồng bộ danh sách sản phẩm từ Đám mây! Tổng số: " + productsList.size());
+
+                if (onDataChangedCallback != null) {
+                    Platform.runLater(onDataChangedCallback);
+                }
+            }
+
+            @Override
+            public void onCancelled(DatabaseError databaseError) {
+                System.out.println("Lỗi kết nối bảng Products: " + databaseError.getMessage());
+            }
+        });
+    }
+
+    public static void setOnDataChanged(Runnable callback) {
+        onDataChangedCallback = callback;
+    }
+
+    // =========================================================================
+    // 2. LƯU DUY NHẤT 1 SẢN PHẨM LÊN MÂY (KHÔNG GHI ĐÈ)
+    // =========================================================================
     public static void saveProduct(Product product) {
-        try {
-            File folder = new File("database");
-            if (!folder.exists()) {
-                folder.mkdir(); //Tạo folder nếu chưa có
-            }
+        Map<String, Object> map = new HashMap<>();
+        map.put("proId", product.getProId());
+        map.put("proName", product.getProName());
+        map.put("proType", product.getProType());
+        map.put("description", product.getDescription());
+        map.put("status", product.getStatus().name());
+        map.put("startPrice", product.getStartPrice());
+        map.put("currentPrice", product.getCurrentPrice());
+        map.put("startTime", product.getStartTime().toString());
+        map.put("endTime", product.getEndTime().toString());
+        map.put("imagePath", product.getImagePath() != null ? product.getImagePath() : "NONE");
+        map.put("sellerId", product.getSellerId() != null ? product.getSellerId() : "NONE");
 
-            //Mở file để ghi
-            BufferedWriter writer = new BufferedWriter(
-                    new FileWriter(FILE_PATH, true) //true = append
-            );
-
-            writer.write(product.toFileString());
-            writer.newLine();
-            writer.close();
-
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        prodRef.child(product.getProId()).setValueAsync(map);
     }
 
-    //Đọc tất cả các sản phẩm (đã chuyển sang Product)
     public static List<Product> readAllProducts() {
-        List<Product> list = new ArrayList<>();
-
-        try {
-            File file = new File(FILE_PATH);
-            if (!file.exists()) return list;
-
-            BufferedReader reader = new BufferedReader(new FileReader(file));
-
-            String line;
-            while ((line = reader.readLine()) != null) {
-                list.add(Product.fromFileString(line));
-            }
-
-            reader.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return list;
+        return productsList;
     }
 
-    //Update thông tin sau khi lưu file
-    // //Ghi đè file
+    // ĐÃ VÔ HIỆU HÓA HÀM NÀY ĐỂ DIỆT LỖI BÓNG MA SẢN PHẨM
     public static void writeAllProducts(List<Product> products) {
-        try {
-            BufferedWriter writer = new BufferedWriter(new FileWriter(FILE_PATH, false));
-            for (Product p : products) {
-                writer.write(p.toFileString());
-                writer.newLine();
-            }
-
-            writer.close();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        // Không code gì ở đây cả. Việc đồng bộ đã có Firebase tự lo.
     }
 
-    //Tìm kiếm sản phẩm theo ID khi cập nhật thông tin
+    // =========================================================================
+    // 3. CÁC HÀM XỬ LÝ LOGIC CŨ CỦA ÔNG (GIỮ NGUYÊN 100%)
+    // =========================================================================
     public static Product findById(String proId) {
-        List<Product> products = readAllProducts();
-
-        for (Product p : products) {
-            if (p.getProId().equals(proId)) {
-                return p;
-            }
+        if (proId == null) return null;
+        for (Product p : productsList) {
+            if (proId.equals(p.getProId())) return p;
         }
-
         return null;
     }
 
-    //Cập nhật thông tin
     public static void updateProductFlexible(
-            String proId,
-            String newProName,
-            String newProType,
-            String newDescription,
-            Double newStartPrice,
-            LocalDateTime newEndTime) {
-        List<Product> products = readAllProducts();
+            String proId, String newProName, String newProType,
+            String newDescription, Double newStartPrice, LocalDateTime newEndTime) {
 
-        for (Product p : products) {
-            if (p.getProId().equals(proId)) {
-                //Cập nhật lại tên
-                if (newProName != null && !newProName.trim().isEmpty()) {
-                    p.setProName(newProName);
-                }
-                //Cập nhật lại kiểu
-                if (newProType != null && !newProType.trim().isEmpty()) {
-                    p.setProType(newProType);
-                }
-                //Cập nhật mô tả
-                if (newDescription != null && !newDescription.trim().isEmpty()) {
-                    p.setDescription(newDescription);
-                }
-                //Cập nhật giá khởi điểm
-                if (newStartPrice != null && newStartPrice > 0) {
-                    p.setStartPrice(newStartPrice);
-                }
-                if (newEndTime != null) {
-                    p.setEndTime(newEndTime);
-                }
-
-                break;
-            }
+        Product p = findById(proId);
+        if (p != null) {
+            if (newProName != null && !newProName.trim().isEmpty()) p.setProName(newProName);
+            if (newProType != null && !newProType.trim().isEmpty()) p.setProType(newProType);
+            if (newDescription != null && !newDescription.trim().isEmpty()) p.setDescription(newDescription);
+            if (newStartPrice != null && newStartPrice > 0) p.setStartPrice(newStartPrice);
+            if (newEndTime != null) p.setEndTime(newEndTime);
+            saveProduct(p); // Đẩy cập nhật lên Cloud ngay lập tức
         }
-
-        //Ghi đè lại file sau khi cập nhật
-        writeAllProducts(products);
     }
 
-    //Chức năng tìm kiếm sản phẩm theo tên
     public static List<Product> searchByName(String keyword) {
         List<Product> result = new ArrayList<>();
-        List<Product> allProducts = readAllProducts();
-
-        for (Product p : allProducts) {
+        for (Product p : productsList) {
             if (p.getProName().toLowerCase().contains(keyword.toLowerCase())) {
                 result.add(p);
             }

@@ -1,26 +1,24 @@
 package auction.repository;
 
 import auction.model.BidTransaction;
-
-import java.util.*;
+import java.util.List;
 
 public interface BidRepository {
-
-    // lưu 1 bid mới vào hệ thống
+    // Lưu 1 bid mới vào hệ thống
     void save(BidTransaction bid);
 
-    // lấy toàn bộ danh sách các bid đã được thực hiện
+    // Lấy toàn bộ danh sách
     List<BidTransaction> findAll();
 
-    // lấy danh sách bid theo mã sản phẩm
+    // Lấy danh sách bid theo mã sản phẩm
     List<BidTransaction> findByProductId(String productId);
 
-    // lấy danh sách bid theo người dùng (bidder)
+    // Lấy danh sách bid theo người dùng
     List<BidTransaction> findByBidderId(String bidderId);
 
-    // lấy bid mới nhất của 1 sản phẩm
-    BidTransaction findLatestByProductId(String bidderId);
+    // Lấy bid cao nhất/mới nhất của 1 sản phẩm
+    BidTransaction findLatestByProductId(String productId);
 
-    // xóa toàn bộ dữ liệu bid (dùng khi reset auction / test)
+    // Xóa dữ liệu (dùng test)
     void clear();
 }
