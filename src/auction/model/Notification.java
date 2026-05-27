@@ -1,51 +1,47 @@
 package auction.model;
 
-import java.time.LocalDateTime;
-
 public class Notification {
-    private String receiverId;
+    private String notificationId;
+    private String targetUserId;
+    private String referenceId;
+    private String type;
     private String message;
-    private LocalDateTime time;
+    private boolean isRead;
+    private long timestamp;
 
-    public Notification(String receiverId,
-                        String message,
-                        LocalDateTime time) {
-        this.receiverId = receiverId;
+    // Constructor rỗng (Bắt buộc phải có để Firebase đọc dữ liệu)
+    public Notification() {}
+
+    // Constructor để tạo thông báo mới
+    public Notification(String targetUserId, String referenceId, String type, String message) {
+        this.notificationId = "NOTI_" + System.currentTimeMillis() + "_" + (int)(Math.random() * 1000);
+        this.targetUserId = targetUserId;
+        this.referenceId = referenceId;
+        this.type = type;
         this.message = message;
-        this.time = time;
+        this.isRead = false;
+        this.timestamp = System.currentTimeMillis();
     }
 
-    public String getReceiverId() {
-        return receiverId;
-    }
+    // --- Getter và Setter ---
+    public String getNotificationId() { return notificationId; }
+    public void setNotificationId(String notificationId) { this.notificationId = notificationId; }
 
-    public String getMessage() {
-        return message;
-    }
+    public String getTargetUserId() { return targetUserId; }
+    public void setTargetUserId(String targetUserId) { this.targetUserId = targetUserId; }
 
-    public LocalDateTime getTime() {
-        return time;
-    }
+    public String getReferenceId() { return referenceId; }
+    public void setReferenceId(String referenceId) { this.referenceId = referenceId; }
 
-    //Lưu file
-    public String toFileString() {
-        return receiverId + "|" +
-                message + "|" +
-                time;
-    }
+    public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
 
-    //Đọc file
-    public static Notification fromFileString(String line) {
-        String[] parts = line.split("\\|");
-        return new Notification(
-                parts[0],
-                parts[1],
-                LocalDateTime.parse(parts[2])
-        );
-    }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
 
-    @Override
-    public String toString() {
-        return "[" + time + "]" + message;
-    }
+    public boolean isRead() { return isRead; }
+    public void setRead(boolean read) { this.isRead = read; }
+
+    public long getTimestamp() { return timestamp; }
+    public void setTimestamp(long timestamp) { this.timestamp = timestamp; }
 }

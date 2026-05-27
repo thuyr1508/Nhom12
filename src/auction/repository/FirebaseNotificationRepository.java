@@ -3,82 +3,48 @@ package auction.repository;
 import auction.model.Notification;
 import com.google.firebase.database.*;
 import javafx.application.Platform;
+import java.util.ArrayList;
+import java.util.List;
 
-import java.time.LocalDateTime;
-import java.util.*;
-
-public class FirebaseNotificationRepository implements NotificationRepository {
-    private final DatabaseReference notifRef;
-    private List<Notification> notificationsList = new ArrayList<>();
-    private Runnable onNewNotificationCallback;
-    private Notification latestNotif;
+public class FirebaseNotificationRepository {
+    private List<Notification> notifications = new ArrayList<>();
+    private Runnable onNewNotification;
 
     public FirebaseNotificationRepository() {
-        this.notifRef = FirebaseConfig.getRef().child("notifications");
-
-        // Sử dụng ChildEventListener để bắt trúng khoảnh khắc có 1 thông báo vừa mới xuất hiện
-        this.notifRef.addChildEventListener(new ChildEventListener() {
+        // Lắng nghe dữ liệu thông báo từ Firebase theo chuẩn Model mới
+        FirebaseConfig.getRef().child("notifications").addValueEventListener(new ValueEventListener() {
             @Override
-            public void onChildAdded(DataSnapshot dataSnapshot, String previousChildName) {
-                try {
-                    String receiverId = dataSnapshot.child("receiverId").getValue(String.class);
-                    String message = dataSnapshot.child("message").getValue(String.class);
-                    String timeStr = dataSnapshot.child("time").getValue(String.class);
+            public void onDataChange(DataSnapshot snapshot) {
+                notifications.clear();
+                for (DataSnapshot data : snapshot.getChildren()) {
+                    Notification n = data.getValue(Notification.class);
+                    if (n != null) notifications.add(n);
+                }
 
-                    Notification notif = new Notification(receiverId, message, LocalDateTime.parse(timeStr));
-                    notificationsList.add(0, notif); // Đẩy thông báo mới lên đầu danh sách
-                    latestNotif = notif;
+                // Sắp xếp tin mới nhất xuống cuối list để hàm getLatestNotif lấy đúng
+                notifications.sort((n1, n2) -> Long.compare(n1.getTimestamp(), n2.getTimestamp()));
 
-                    // Kích hoạt cập nhật giao diện JavaFX ngay lập tức
-                    if (onNewNotificationCallback != null) {
-                        Platform.runLater(onNewNotificationCallback);
-                    }
-                } catch (Exception e) {
-                    System.out.println("Lỗi parse thông báo đám mây: " + e.getMessage());
+                if (onNewNotification != null) {
+                    Platform.runLater(onNewNotification);
                 }
             }
-
-            @Override public void onChildChanged(DataSnapshot dataSnapshot, String previousChildName) {}
-            @Override public void onChildRemoved(DataSnapshot dataSnapshot) {}
-            @Override public void onChildMoved(DataSnapshot dataSnapshot, String previousChildName) {}
-            @Override public void onCancelled(DatabaseError databaseError) {}
+            @Override
+            public void onCancelled(DatabaseError error) {
+                System.out.println("Lỗi kết nối bảng Notifications: " + error.getMessage());
+            }
         });
     }
 
-    public void setOnNewNotification(Runnable callback) {
-        this.onNewNotificationCallback = callback;
+    public List<Notification> findAll() {
+        return notifications;
     }
 
     public Notification getLatestNotif() {
-        return latestNotif;
+        if (notifications.isEmpty()) return null;
+        return notifications.get(notifications.size() - 1);
     }
 
-    @Override
-    public void save(Notification notification) {
-        String key = notifRef.push().getKey();
-        if (key == null) key = UUID.randomUUID().toString();
-
-        Map<String, Object> map = new HashMap<>();
-        map.put("receiverId", notification.getReceiverId());
-        map.put("message", notification.getMessage());
-        map.put("time", notification.getTime().toString());
-
-        notifRef.child(key).setValueAsync(map);
-    }
-
-    @Override
-    public List<Notification> findByReceiverId(String receiverId) {
-        List<Notification> result = new ArrayList<>();
-        for (Notification n : notificationsList) {
-            if (n.getReceiverId().equals(receiverId)) {
-                result.add(n);
-            }
-        }
-        return result;
-    }
-
-    @Override
-    public List<Notification> findAll() {
-        return notificationsList;
+    public void setOnNewNotification(Runnable callback) {
+        this.onNewNotification = callback;
     }
 }

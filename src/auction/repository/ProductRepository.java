@@ -92,7 +92,6 @@ public class ProductRepository {
         return productsList;
     }
 
-    // ĐÃ VÔ HIỆU HÓA HÀM NÀY ĐỂ DIỆT LỖI BÓNG MA SẢN PHẨM
     public static void writeAllProducts(List<Product> products) {
         // Không code gì ở đây cả. Việc đồng bộ đã có Firebase tự lo.
     }
@@ -127,6 +126,42 @@ public class ProductRepository {
         List<Product> result = new ArrayList<>();
         for (Product p : productsList) {
             if (p.getProName().toLowerCase().contains(keyword.toLowerCase())) {
+                result.add(p);
+            }
+        }
+        return result;
+    }
+
+    // =========================================================================
+    // 4. PHẦN THÊM MỚI: CÁC HÀM BỔ TRỢ GIAO DIỆN & XÓA SẢN PHẨM (MỚI THÊM)
+    // =========================================================================
+
+    // XÓA SẢN PHẨM: Đẩy lệnh xóa lên mây (Hữu ích khi Admin xóa bài hoặc Hủy phiên)
+    public static void deleteProduct(String proId) {
+        if (proId != null && !proId.isEmpty()) {
+            prodRef.child(proId).removeValueAsync();
+            System.out.println("🗑️ Đã xóa sản phẩm khỏi Firebase: " + proId);
+        }
+    }
+
+    // LỌC THEO TRẠNG THÁI: Dùng để đổ dữ liệu ra "Sàn Giao Dịch" (Chỉ hiện SP Đã Duyệt/Đang Mở)
+    public static List<Product> getProductsByStatus(ProductStatus status) {
+        List<Product> result = new ArrayList<>();
+        for (Product p : productsList) {
+            if (p.getStatus() == status) {
+                result.add(p);
+            }
+        }
+        return result;
+    }
+
+    // LỌC THEO NGƯỜI BÁN: Dùng để đổ dữ liệu vào trang "Lịch sử đã đăng" của Thành viên
+    public static List<Product> getProductsBySeller(String sellerId) {
+        List<Product> result = new ArrayList<>();
+        if (sellerId == null || sellerId.isEmpty()) return result;
+
+        for (Product p : productsList) {
+            if (sellerId.equals(p.getSellerId())) {
                 result.add(p);
             }
         }

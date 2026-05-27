@@ -54,16 +54,19 @@ public class FirebaseBidRepository implements BidRepository {
 
     @Override
     public void save(BidTransaction bid) {
-        // Tạo khóa định danh riêng biệt tránh đè dữ liệu lịch sử
-        String key = bid.getProductId() + "_" + bid.getBidderId() + "_" + System.currentTimeMillis();
+        // CÁCH CŨ CỦA ÔNG (Đã comment lại làm kỷ niệm):
+        // String key = bid.getProductId() + "_" + bid.getBidderId() + "_" + System.currentTimeMillis();
 
+        // CÁCH MỚI (TỐI ƯU 100%):
+        // Dùng lệnh push() của Firebase. Nó tự sinh ID ngẫu nhiên tuyệt đối an toàn,
+        // dập tắt hoàn toàn rủi ro trùng lặp khóa khi Auto-bid thi nhau nã lệnh cùng 1 lúc.
         Map<String, Object> map = new HashMap<>();
         map.put("productId", bid.getProductId());
         map.put("bidderId", bid.getBidderId());
         map.put("amount", bid.getAmount());
         map.put("time", bid.getTime().toString());
 
-        bidRef.child(key).setValueAsync(map);
+        bidRef.push().setValueAsync(map);
     }
 
     @Override
@@ -104,5 +107,30 @@ public class FirebaseBidRepository implements BidRepository {
             }
         }
         return result;
+    }
+
+    // =========================================================================
+    // PHẦN THÊM MỚI: HÀM DỌN DẸP RÁC DỮ LIỆU ĐÁM MÂY
+    // =========================================================================
+
+    // Quét toàn bộ bảng Bids, tìm những lệnh trả giá thuộc về 1 sản phẩm và xóa sạch chúng.
+    // Hàm này cực kỳ hữu ích khi Admin xóa 1 sản phẩm bị cấm khỏi chợ.
+    public void deleteBidsByProductId(String productId) {
+        if (productId == null || productId.isEmpty()) return;
+
+        bidRef.orderByChild("productId").equalTo(productId).addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(DataSnapshot dataSnapshot) {
+                for (DataSnapshot snapshot : dataSnapshot.getChildren()) {
+                    snapshot.getRef().removeValueAsync();
+                }
+                System.out.println("🗑️ Đã dọn dẹp sạch sẽ rác lịch sử trả giá của SP: " + productId);
+            }
+
+            @Override
+            public void onCancelled(DatabaseError databaseError) {
+                System.out.println("Lỗi khi xóa lịch sử trả giá: " + databaseError.getMessage());
+            }
+        });
     }
 }

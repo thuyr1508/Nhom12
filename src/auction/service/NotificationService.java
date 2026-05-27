@@ -1,27 +1,32 @@
 package auction.service;
 
 import auction.model.Notification;
-import auction.repository.NotificationRepository;
-
-import java.time.LocalDateTime;
-import java.util.List;
+import auction.repository.FirebaseConfig;
+import java.util.HashMap;
+import java.util.Map;
 
 public class NotificationService {
-    private final NotificationRepository repository;
 
-    public NotificationService(NotificationRepository repository) {
-        this.repository = repository;
+    // 1. Hàm bắn thông báo lên đám mây
+    public static void sendNotification(Notification noti) {
+        FirebaseConfig.getRef().child("notifications")
+                .child(noti.getNotificationId())
+                .setValueAsync(noti);
     }
 
-    //Gửi notification
-    public void sendNotification(String receiverId, String message) {
-        Notification notification = new Notification(receiverId, message, LocalDateTime.now());
+    // 2. Hàm đánh dấu Đã Đọc khi người dùng click vào
+    public static void markAsRead(String notificationId) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("isRead", true);
 
-        repository.save(notification);
+        FirebaseConfig.getRef().child("notifications")
+                .child(notificationId)
+                .updateChildrenAsync(updates);
     }
-
-    //Lấy notification của user
-    public List<Notification> getUserNotification(String userId) {
-        return repository.findByReceiverId(userId);
+    // Thêm hàm này vào để tương thích ngược với code cũ của BidService
+    public static void sendNotification(String targetUserId, String message) {
+        // Tự động đóng gói thành chuẩn mới
+        auction.model.Notification noti = new auction.model.Notification(targetUserId, "SYSTEM", "SYSTEM_MSG", message);
+        sendNotification(noti);
     }
 }
