@@ -51,7 +51,10 @@ public class AuctionApp extends Application {
 
     private UserController userController = new UserController();
     public static final AuctionController auctionController = new AuctionController(bidService, productRepo);
-
+    // 👉 BƯỚC 1: ÔNG DÁN 3 DÒNG MỚI NÀY VÀO NGAY ĐÂY NHÉ:
+    private static com.google.firebase.database.ValueEventListener activeProductListener;
+    private static com.google.firebase.database.ValueEventListener activeBidsListener;
+    private static String activeProductId;
     // Chuông thông báo (CODE CŨ CỦA BẠN - Giữ nguyên không xóa)
     private static MenuButton btnNotificationBell;
 
@@ -220,7 +223,7 @@ public class AuctionApp extends Application {
         // Lắng nghe xem có thông báo chưa đọc không để hiện chấm đỏ
         if (currentUser != null) {
             auction.repository.FirebaseConfig.getRef().child("notifications").orderByChild("targetUserId").equalTo(currentUser.getUserId())
-                    .addValueEventListener(new com.google.firebase.database.ValueEventListener() {
+                    .addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
                         @Override
                         public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
                             boolean hasUnread = false;
@@ -692,9 +695,17 @@ public class AuctionApp extends Application {
     }
 
     // =====================================================================
-    // GIAO DIỆN PHÒNG ĐẤU GIÁ (AUCTION ROOM) - NÂNG CẤP ĐỒNG BỘ GIỜ TUYỆT ĐỐI
+    // GIAO DIỆN PHÒNG ĐẤU GIÁ (AUCTION ROOM) - NÂNG CẤP ĐỒNG BỘ GIỜ VÀ CHỐT ĐƠN
     // =====================================================================
     public void showAuctionRoom(Product product) {
+
+        // DỌN SẠCH LUỒNG LẮNG NGHE CŨ NẾU CÓ (Trị dứt điểm bệnh Auto-Bid lặp do Zombie)
+        if (activeProductId != null && activeProductListener != null && activeBidsListener != null) {
+            auction.repository.FirebaseConfig.getRef().child("products").child(activeProductId).removeEventListener(activeProductListener);
+            auction.repository.FirebaseConfig.getRef().child("bids").removeEventListener(activeBidsListener);
+        }
+        activeProductId = product.getProId();
+
         BorderPane roomLayout = new BorderPane();
         roomLayout.setPadding(new Insets(20, 30, 20, 30));
         roomLayout.setStyle("-fx-background-color: #f4f6f7;");
@@ -955,7 +966,6 @@ public class AuctionApp extends Application {
 
                     boolean paidSuccess = walletService.processAuctionPayment(winner, seller, highestBid.getAmount(), product.getProId(), product.getProName());
                     if (paidSuccess) {
-                        // LƯU TRẠNG THÁI PAID LÊN ĐÁM MÂY ĐỂ CÁC MÁY KHÁC THẤY
                         product.setStatus(auction.mode.ProductStatus.PAID);
                         auction.repository.ProductRepository.saveProduct(product);
 
@@ -990,8 +1000,6 @@ public class AuctionApp extends Application {
         }
 
         bidInputBox.getChildren().addAll(txtBidAmount, btnBid);
-
-        // GẮN VÀO RIGHT PANEL
         rightPanel.getChildren().addAll(lblHistoryTitle, priceChart, listHistory, bidInputBox, autoBidBox, btnPayNow, lblMessage);
 
         HBox mainContent = new HBox(20);
@@ -1000,8 +1008,11 @@ public class AuctionApp extends Application {
 
         refreshPaymentUI[0].run();
 
-        // Mảng chứa cờ kết thúc để Timer và Listener đều can thiệp được
+        // -------------------------------------------------------------
+        // LOGIC TIMER ĐỒNG HỒ & ANTI-SNIPING (ĐỢI 2.5 GIÂY ĐỂ ĐỒNG BỘ)
+        // -------------------------------------------------------------
         final boolean[] isFinished = {false};
+        final boolean[] isChecking = {false}; // Biến cờ kiểm tra Firebase
 
         javafx.animation.AnimationTimer timer = new javafx.animation.AnimationTimer() {
             @Override
@@ -1010,63 +1021,84 @@ public class AuctionApp extends Application {
 
                 if (duration.isNegative() || duration.isZero()) {
 
-                    if (java.time.LocalDateTime.now().isBefore(product.getEndTime())) {
-                        return; // Thời gian đã được gia hạn thêm trên RAM, chờ chạy tiếp
-                    }
+                    if (isChecking[0]) return; // Đang chờ mạng Firebase đồng bộ, không xử lý gì thêm
+                    isChecking[0] = true;
 
-                    lblCountdown.setText("ĐÃ KẾT THÚC");
+                    lblCountdown.setText("⏳ Đang đồng bộ kết quả...");
                     btnBid.setDisable(true); txtBidAmount.setDisable(true);
-                    this.stop(); // Khóa cứng Timer
 
-                    // NẾU CHƯA CHỐT ĐƠN VÀ ĐANG OPEN
-                    if (!isFinished[0] && product.getStatus() == auction.mode.ProductStatus.OPEN) {
-                        isFinished[0] = true;
-
-                        // CHỈ CHO PHÉP MÁY CỦA CHỦ SẢN PHẨM HOẶC NGƯỜI ĐẦU TIÊN CẬP NHẬT LÊN MÂY (CHỐNG SPAM BILL)
-                        if (currentUser != null && product.getSellerId() != null && currentUser.getUserId().equals(product.getSellerId())) {
-                            product.setStatus(auction.mode.ProductStatus.CLOSED);
-                            auction.repository.ProductRepository.saveProduct(product);
-
-                            javafx.application.Platform.runLater(() -> {
-                                refreshPaymentUI[0].run();
-                                auction.model.BidTransaction highestBid = bidRepo.findLatestByProductId(product.getProId());
-
-                                if (highestBid != null) {
-                                    User winner = userRepo.findById(highestBid.getBidderId());
-                                    if (winner != null) {
-                                        // Gửi Bill 3 Nhánh
-                                        auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                                winner.getUserId(), product.getProId(), "BUYER_ACTION",
-                                                "🎉 Chúc mừng bạn đã thắng đấu giá " + product.getProName() + "! Vui lòng thanh toán trong 1 tiếng."
-                                        ));
-                                        auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                                product.getSellerId(), product.getProId(), "SELLER_ACTION",
-                                                "🛎️ Sản phẩm " + product.getProName() + " đã chốt giá. Chờ khách thanh toán."
-                                        ));
-
-                                        java.util.List<auction.model.BidTransaction> allBids = bidRepo.findByProductId(product.getProId());
-                                        java.util.Set<String> participantIds = new java.util.HashSet<>();
-                                        if (allBids != null) {
-                                            for (auction.model.BidTransaction b : allBids) participantIds.add(b.getBidderId());
-                                        }
-                                        participantIds.remove(winner.getUserId());
-
-                                        for (String pId : participantIds) {
-                                            auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                                    pId, product.getProId(), "GROUP_UPDATE",
-                                                    "🔒 Phiên đấu giá [" + product.getProName() + "] đã kết thúc với mức giá " + String.format("%,.0f VNĐ", highestBid.getAmount()) + "."
-                                            ));
-                                        }
-                                    }
-                                } else {
-                                    auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                            product.getSellerId(), product.getProId(), "SELLER_ACTION",
-                                            "❌ Giao dịch thất bại: Không có ai trả giá cho " + product.getProName()
-                                    ));
-                                }
-                            });
+                    // CHỜ 2.5 GIÂY ĐỂ NHẬN GIỜ GIA HẠN CỦA NGƯỜI MUA PHÚT CHÓT TỪ FIREBASE
+                    javafx.animation.PauseTransition waitSync = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(2.5));
+                    waitSync.setOnFinished(e -> {
+                        // Nếu sau 2.5s mà Firebase đẩy giờ mới về -> Hồi sinh đấu tiếp!
+                        if (java.time.LocalDateTime.now().isBefore(product.getEndTime())) {
+                            isChecking[0] = false;
+                            if (!(currentUser instanceof auction.model.Admin) && (product.getSellerId() == null || !product.getSellerId().equals(currentUser.getUserId()))) {
+                                btnBid.setDisable(false); txtBidAmount.setDisable(false);
+                            }
+                            return;
                         }
-                    }
+
+                        // Nếu thật sự cạn giờ -> CHỐT ĐƠN 1 LẦN DUY NHẤT
+                        this.stop();
+                        if (!isFinished[0] && product.getStatus() == auction.mode.ProductStatus.OPEN) {
+                            isFinished[0] = true;
+
+                            // Dùng SingleValueEvent bắt Firebase khóa trạng thái. Máy nào chạy đến đây thì Firebase chốt cho máy đó.
+                            auction.repository.FirebaseConfig.getRef().child("products").child(product.getProId()).child("status")
+                                    .addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+                                        @Override
+                                        public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
+                                            if ("OPEN".equals(snapshot.getValue(String.class))) {
+                                                // Chốt trạng thái trên Firebase ngay lập tức
+                                                auction.repository.FirebaseConfig.getRef().child("products").child(product.getProId()).child("status").setValueAsync("CLOSED");
+
+                                                javafx.application.Platform.runLater(() -> {
+                                                    refreshPaymentUI[0].run();
+                                                    auction.model.BidTransaction highestBid = bidRepo.findLatestByProductId(product.getProId());
+
+                                                    if (highestBid != null) {
+                                                        User winner = userRepo.findById(highestBid.getBidderId());
+                                                        if (winner != null) {
+                                                            auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                    winner.getUserId(), product.getProId(), "BUYER_ACTION",
+                                                                    "🎉 Chúc mừng bạn đã thắng đấu giá " + product.getProName() + "! Vui lòng thanh toán trong 1 tiếng."
+                                                            ));
+                                                            auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                    product.getSellerId(), product.getProId(), "SELLER_ACTION",
+                                                                    "🛎️ Sản phẩm " + product.getProName() + " đã chốt giá. Chờ khách thanh toán."
+                                                            ));
+
+                                                            java.util.List<auction.model.BidTransaction> allBids = bidRepo.findByProductId(product.getProId());
+                                                            java.util.Set<String> participantIds = new java.util.HashSet<>();
+                                                            if (allBids != null) {
+                                                                for (auction.model.BidTransaction b : allBids) participantIds.add(b.getBidderId());
+                                                            }
+                                                            participantIds.remove(winner.getUserId());
+                                                            participantIds.remove(product.getSellerId());
+
+                                                            for (String pId : participantIds) {
+                                                                auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                        pId, product.getProId(), "GROUP_UPDATE",
+                                                                        "🔒 Phiên đấu giá [" + product.getProName() + "] đã kết thúc với mức giá " + String.format("%,.0f VNĐ", highestBid.getAmount()) + "."
+                                                                ));
+                                                            }
+                                                        }
+                                                    } else {
+                                                        auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                product.getSellerId(), product.getProId(), "SELLER_ACTION",
+                                                                "❌ Giao dịch thất bại: Không có ai trả giá cho " + product.getProName()
+                                                        ));
+                                                    }
+                                                });
+                                            }
+                                        }
+                                        @Override
+                                        public void onCancelled(com.google.firebase.database.DatabaseError error) {}
+                                    });
+                        }
+                    });
+                    waitSync.play();
                 } else {
                     lblCountdown.setText(String.format("⏱ Còn lại: %02d:%02d:%02d", duration.toHours(), duration.toMinutesPart(), duration.toSecondsPart()));
                 }
@@ -1075,14 +1107,13 @@ public class AuctionApp extends Application {
         timer.start();
 
         // =====================================================================
-        // TRUYỀN TIN ĐA MÁY TÍNH (REALTIME): ĐỒNG BỘ GIÁ, BIỂU ĐỒ, ĐỒNG HỒ PHÒNG ĐẤU GIÁ
+        // TRUYỀN TIN ĐA MÁY TÍNH (REALTIME) & CHỐNG SPAM AUTO-BID
         // =====================================================================
 
-        com.google.firebase.database.ValueEventListener productListener = new com.google.firebase.database.ValueEventListener() {
+        activeProductListener = new com.google.firebase.database.ValueEventListener() {
             @Override
             public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
                 try {
-                    // DỊCH TAY ĐỂ FIREBASE KHÔNG BỊ LỖI TÀNG HÌNH LÀM MẤT GIỜ
                     String endTimeStr = snapshot.child("endTime").getValue(String.class);
                     String statusStr = snapshot.child("status").getValue(String.class);
 
@@ -1092,16 +1123,15 @@ public class AuctionApp extends Application {
                             product.setEndTime(newEndTime);
                             product.setStatus(auction.mode.ProductStatus.valueOf(statusStr));
 
-                            // HỒI SINH ĐỒNG HỒ: NẾU BỊ CỘNG GIỜ MÀ ĐỒNG HỒ LỠ CHẾT DO MẠNG CHẬM THÌ BẬT LẠI
+                            // HỒI SINH ĐỒNG HỒ NẾU ĐƯỢC CỘNG GIỜ
                             if (java.time.LocalDateTime.now().isBefore(newEndTime)) {
-                                isFinished[0] = false; // Xóa cờ kết thúc
+                                isFinished[0] = false;
 
-                                // Bật lại nút Bid (trừ Admin và Chủ phòng bị khóa trước đó)
                                 if (!(currentUser instanceof auction.model.Admin) && (product.getSellerId() == null || !product.getSellerId().equals(currentUser.getUserId()))) {
                                     btnBid.setDisable(false);
                                     txtBidAmount.setDisable(false);
                                 }
-                                timer.start(); // Hồi sinh!
+                                timer.start();
                             }
 
                             refreshPaymentUI[0].run();
@@ -1114,10 +1144,14 @@ public class AuctionApp extends Application {
             @Override
             public void onCancelled(com.google.firebase.database.DatabaseError error) {}
         };
-        FirebaseConfig.getRef().child("products").child(product.getProId()).addValueEventListener(productListener);
+        FirebaseConfig.getRef().child("products").child(product.getProId()).addValueEventListener(activeProductListener);
 
-        // LẮNG NGHE LỊCH SỬ BIDS CỦA FIREBASE ĐỂ LÊN CHART
-        com.google.firebase.database.ValueEventListener bidsListener = new com.google.firebase.database.ValueEventListener() {
+
+        // BỘ NHỚ LƯU GIÁ ĐỂ CHECK CHỐNG SPAM (Khắc phục lỗi Auto-bid nhảy loạn xạ)
+        final Double[] lastProcessedBidAmount = {-1.0};
+        final javafx.animation.PauseTransition autoBidDelay = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(2.0));
+
+        activeBidsListener = new com.google.firebase.database.ValueEventListener() {
             @Override
             public void onDataChange(com.google.firebase.database.DataSnapshot dataSnapshot) {
                 java.util.List<auction.model.BidTransaction> productBids = new java.util.ArrayList<>();
@@ -1139,52 +1173,51 @@ public class AuctionApp extends Application {
                     if (!productBids.isEmpty()) {
                         auction.model.BidTransaction latestBid = productBids.get(productBids.size() - 1);
 
-                        product.setCurrentPrice(latestBid.getAmount());
-                        lblCurrentPrice.setText("Giá hiện tại: " + String.format("%,.0f VNĐ", latestBid.getAmount()));
+                        // CHỐT CHẶN: CHỈ CẬP NHẬT GIAO DIỆN VÀ AUTO-BID NẾU ĐÂY LÀ MỘT MỨC GIÁ MỚI THỰC SỰ CAO HƠN!
+                        if (latestBid.getAmount() > lastProcessedBidAmount[0]) {
+                            lastProcessedBidAmount[0] = latestBid.getAmount();
 
-                        listHistory.getItems().clear();
-                        listHistory.getItems().add("Hệ thống: Bắt đầu phiên đấu giá!");
-                        priceSeries.getData().clear();
+                            product.setCurrentPrice(latestBid.getAmount());
+                            lblCurrentPrice.setText("Giá hiện tại: " + String.format("%,.0f VNĐ", latestBid.getAmount()));
 
-                        for (auction.model.BidTransaction b : productBids) {
-                            User u = userRepo.findById(b.getBidderId());
-                            String uName = (u != null) ? u.getEmail() : b.getBidderId();
-                            listHistory.getItems().add(1, "[" + b.getTime().format(timeFormatter) + "] " + uName + " trả: " + String.format("%,.0f VNĐ", b.getAmount()));
-                            priceSeries.getData().add(new javafx.scene.chart.XYChart.Data<>(b.getTime().format(chartTimeFormatter), b.getAmount()));
-                        }
+                            listHistory.getItems().clear();
+                            listHistory.getItems().add("Hệ thống: Bắt đầu phiên đấu giá!");
+                            priceSeries.getData().clear();
 
-                        // XỬ LÝ NÃO BỘ AUTO-BID
-                        if (currentUser != null && !latestBid.getBidderId().equals(currentUser.getUserId())) {
-                            lblMessage.setText("⚠️ Có người vừa đẩy giá lên cao hơn!");
-                            lblMessage.setStyle("-fx-text-fill: #e67e22;");
+                            for (auction.model.BidTransaction b : productBids) {
+                                User u = userRepo.findById(b.getBidderId());
+                                String uName = (u != null) ? u.getEmail() : b.getBidderId();
+                                listHistory.getItems().add(1, "[" + b.getTime().format(timeFormatter) + "] " + uName + " trả: " + String.format("%,.0f VNĐ", b.getAmount()));
+                                priceSeries.getData().add(new javafx.scene.chart.XYChart.Data<>(b.getTime().format(chartTimeFormatter), b.getAmount()));
+                            }
 
-                            if (chkAutoBid.isSelected()) {
-                                try {
-                                    double maxBid = Double.parseDouble(txtMaxAutoBid.getText().replaceAll(",", "").trim());
-                                    double step = 50000; // Giá trị mặc định
-                                    try {
-                                        step = Double.parseDouble(txtAutoBidStep.getText().replaceAll(",", "").trim());
-                                    } catch (Exception ignore) {}
+                            // XỬ LÝ NÃO BỘ AUTO-BID
+                            if (currentUser != null && !latestBid.getBidderId().equals(currentUser.getUserId())) {
+                                lblMessage.setText("⚠️ Có người vừa đẩy giá lên cao hơn!");
+                                lblMessage.setStyle("-fx-text-fill: #e67e22;");
 
-                                    double currentPrice = latestBid.getAmount();
-                                    double nextBid = currentPrice + step;
+                                if (chkAutoBid.isSelected()) {
+                                    autoBidDelay.setOnFinished(event -> {
+                                        double maxBid = 0; double step = 50000;
+                                        try { maxBid = Double.parseDouble(txtMaxAutoBid.getText().replaceAll(",", "").trim()); } catch (Exception ignore) {}
+                                        try { step = Double.parseDouble(txtAutoBidStep.getText().replaceAll(",", "").trim()); } catch (Exception ignore) {}
 
-                                    if (nextBid <= maxBid) {
-                                        txtBidAmount.setText(String.format("%,.0f", nextBid));
+                                        double currentPrice = product.getCurrentPrice();
+                                        double nextBid = currentPrice + step;
 
-                                        // THÊM ĐỘ TRỄ (DELAY 1 GIÂY) ĐỂ 2 CON BOT AUTO KHÔNG BẮN NHAU SẬP MÁY CHỦ
-                                        javafx.animation.PauseTransition pause = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1));
-                                        pause.setOnFinished(event -> btnBid.fire());
-                                        pause.play();
-
-                                    } else {
-                                        chkAutoBid.setSelected(false);
-                                        txtMaxAutoBid.setDisable(true);
-                                        txtAutoBidStep.setDisable(true);
-                                        lblMessage.setText("❌ Bạn đã mất TOP! Đấu giá tự động dừng do vượt ngân sách tối đa.");
-                                        lblMessage.setStyle("-fx-text-fill: #c0392b;");
-                                    }
-                                } catch (Exception ex) {}
+                                        if (nextBid <= maxBid) {
+                                            txtBidAmount.setText(String.format("%,.0f", nextBid));
+                                            btnBid.fire();
+                                        } else {
+                                            chkAutoBid.setSelected(false);
+                                            txtMaxAutoBid.setDisable(true);
+                                            txtAutoBidStep.setDisable(true);
+                                            lblMessage.setText("❌ Bạn đã mất TOP! Đấu giá tự động dừng do vượt ngân sách tối đa.");
+                                            lblMessage.setStyle("-fx-text-fill: #c0392b;");
+                                        }
+                                    });
+                                    autoBidDelay.playFromStart(); // Reset lại bộ đếm 2s
+                                }
                             }
                         }
                     }
@@ -1194,12 +1227,16 @@ public class AuctionApp extends Application {
             @Override
             public void onCancelled(com.google.firebase.database.DatabaseError databaseError) {}
         };
-        FirebaseConfig.getRef().child("bids").addValueEventListener(bidsListener);
+        FirebaseConfig.getRef().child("bids").addValueEventListener(activeBidsListener);
 
         btnBack.setOnAction(e -> {
             timer.stop();
-            FirebaseConfig.getRef().child("products").child(product.getProId()).removeEventListener(productListener);
-            FirebaseConfig.getRef().child("bids").removeEventListener(bidsListener);
+            // CHÍNH THỨC NGẮT KẾT NỐI ZOMBIE LISTENER KHI THOÁT KHỎI PHÒNG
+            if (activeProductId != null) {
+                FirebaseConfig.getRef().child("products").child(activeProductId).removeEventListener(activeProductListener);
+                FirebaseConfig.getRef().child("bids").removeEventListener(activeBidsListener);
+                activeProductId = null;
+            }
             showMainDashboard();
         });
 
@@ -1210,6 +1247,18 @@ public class AuctionApp extends Application {
                 if (txtBidAmount.getText().isEmpty()) { lblMessage.setText("❌ Vui lòng nhập số tiền!"); lblMessage.setStyle("-fx-text-fill: #c0392b;"); return; }
 
                 double amount = Double.parseDouble(txtBidAmount.getText().replaceAll(",", "").trim());
+
+                // THUẬT TOÁN KỊCH TÍNH (ANTI-SNIPING): NẾU ĐẤU GIÁ DƯỚI 60 GIÂY CUỐI -> CỘNG THÊM 1 PHÚT
+                java.time.LocalDateTime now = java.time.LocalDateTime.now();
+                long secondsLeft = java.time.Duration.between(now, product.getEndTime()).getSeconds();
+                if (secondsLeft >= 0 && secondsLeft <= 60) {
+                    product.setEndTime(now.plusSeconds(60));
+                    auction.utils.Toast.show("🔥 Kịch tính! Thời gian được gia hạn thêm 1 phút!", stage);
+
+                    // Cập nhật giờ mới lên thẳng Firebase để các máy khác bắt được ngay lập tức
+                    auction.repository.FirebaseConfig.getRef().child("products").child(product.getProId()).child("endTime").setValueAsync(product.getEndTime().toString());
+                }
+
                 auction.dto.BidRequest request = new auction.dto.BidRequest();
                 request.setProductId(product.getProId()); request.setBidderId(currentUser.getUserId()); request.setAmount(amount);
 
@@ -1225,7 +1274,11 @@ public class AuctionApp extends Application {
                     try {
                         java.util.List<auction.model.Product> list = auction.repository.ProductRepository.readAllProducts();
                         for (auction.model.Product p : list) {
-                            if (p.getProId().equals(product.getProId())) { p.setCurrentPrice(amount); break; }
+                            if (p.getProId().equals(product.getProId())) {
+                                p.setCurrentPrice(amount);
+                                p.setEndTime(product.getEndTime());
+                                break;
+                            }
                         }
                         auction.repository.ProductRepository.writeAllProducts(list);
                     } catch (Exception ex) {}
