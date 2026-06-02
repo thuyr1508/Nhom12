@@ -1179,64 +1179,81 @@ public class AuctionApp extends Application {
                     } catch (Exception ex) {}
                 }
 
+                if (productBids.isEmpty()) return;
+
+                // 1. Sắp xếp theo THỜI GIAN để vẽ biểu đồ và hiển thị lịch sử từ mới đến cũ
                 productBids.sort(java.util.Comparator.comparing(auction.model.BidTransaction::getTime));
 
+                // 2. [FIX LỖI CHÍ MẠNG]: TÌM MỨC GIÁ CAO NHẤT THỰC SỰ CHỨ KHÔNG LẤY THỜI GIAN
+                // [ĐOẠN CODE MỚI CẦN DÁN VÀO]
+                auction.model.BidTransaction tempHighestBid = productBids.get(0);
+                for (auction.model.BidTransaction b : productBids) {
+                    if (b.getAmount() > tempHighestBid.getAmount()) {
+                        tempHighestBid = b;
+                    }
+                }
+
+                // Chốt hạ biến final ở đây để không bị lỗi đỏ trong Platform.runLater
+                final auction.model.BidTransaction highestBid = tempHighestBid;
+
                 Platform.runLater(() -> {
-                    if (!productBids.isEmpty()) {
-                        auction.model.BidTransaction latestBid = productBids.get(productBids.size() - 1);
+                    // CHỐT CHẶN: Chỉ cập nhật UI và Auto-Bid nếu MỨC GIÁ CAO NHẤT lớn hơn giá cũ đã lưu
+                    if (highestBid.getAmount() > lastProcessedBidAmount[0]) {
+                        lastProcessedBidAmount[0] = highestBid.getAmount(); // Lưu lại giá đỉnh mới
 
-                        // CHỐT CHẶN: CHỈ CẬP NHẬT GIAO DIỆN VÀ AUTO-BID NẾU ĐÂY LÀ MỘT MỨC GIÁ MỚI THỰC SỰ CAO HƠN!
-                        if (latestBid.getAmount() > lastProcessedBidAmount[0]) {
-                            lastProcessedBidAmount[0] = latestBid.getAmount();
+                        // Cập nhật giá lên nhãn
+                        product.setCurrentPrice(highestBid.getAmount());
+                        lblCurrentPrice.setText("Giá hiện tại: " + String.format("%,.0f VNĐ", highestBid.getAmount()));
 
-                            product.setCurrentPrice(latestBid.getAmount());
-                            lblCurrentPrice.setText("Giá hiện tại: " + String.format("%,.0f VNĐ", latestBid.getAmount()));
+                        // Vẽ lại lịch sử và biểu đồ
+                        listHistory.getItems().clear();
+                        listHistory.getItems().add("Hệ thống: Bắt đầu phiên đấu giá!");
+                        priceSeries.getData().clear();
 
-                            listHistory.getItems().clear();
-                            listHistory.getItems().add("Hệ thống: Bắt đầu phiên đấu giá!");
-                            priceSeries.getData().clear();
+                        for (auction.model.BidTransaction b : productBids) {
+                            User u = userRepo.findById(b.getBidderId());
+                            String uName = (u != null) ? u.getEmail() : b.getBidderId();
+                            listHistory.getItems().add(1, "[" + b.getTime().format(timeFormatter) + "] " + uName + " trả: " + String.format("%,.0f VNĐ", b.getAmount()));
+                            priceSeries.getData().add(new javafx.scene.chart.XYChart.Data<>(b.getTime().format(chartTimeFormatter), b.getAmount()));
+                        }
 
-                            for (auction.model.BidTransaction b : productBids) {
-                                User u = userRepo.findById(b.getBidderId());
-                                String uName = (u != null) ? u.getEmail() : b.getBidderId();
-                                listHistory.getItems().add(1, "[" + b.getTime().format(timeFormatter) + "] " + uName + " trả: " + String.format("%,.0f VNĐ", b.getAmount()));
-                                priceSeries.getData().add(new javafx.scene.chart.XYChart.Data<>(b.getTime().format(chartTimeFormatter), b.getAmount()));
-                            }
+                        // XỬ LÝ NÃO BỘ AUTO-BID DỰA TRÊN GIÁ ĐỈNH (highestBid)
+                        if (product.getStatus() == auction.mode.ProductStatus.OPEN) {
+                            if (currentUser != null && !highestBid.getBidderId().equals(currentUser.getUserId())) {
+                                lblMessage.setText("⚠️ Có người vừa đẩy giá lên cao hơn!");
+                                lblMessage.setStyle("-fx-text-fill: #e67e22;");
 
-                            // XỬ LÝ NÃO BỘ AUTO-BID
-                            if (product.getStatus() == auction.mode.ProductStatus.OPEN) {
-                                if (currentUser != null && !latestBid.getBidderId().equals(currentUser.getUserId())) {
-                                    lblMessage.setText("⚠️ Có người vừa đẩy giá lên cao hơn!");
-                                    lblMessage.setStyle("-fx-text-fill: #e67e22;");
+                                if (chkAutoBid.isSelected()) {
+                                    autoBidDelay.setOnFinished(event -> {
+                                        double maxBid = 0; double step = 50000;
+                                        try { maxBid = Double.parseDouble(txtMaxAutoBid.getText().replaceAll(",", "").trim()); } catch (Exception ignore) {}
+                                        try { step = Double.parseDouble(txtAutoBidStep.getText().replaceAll(",", "").trim()); } catch (Exception ignore) {}
 
-                                    if (chkAutoBid.isSelected()) {
-                                        autoBidDelay.setOnFinished(event -> {
-                                            double maxBid = 0; double step = 50000;
-                                            try { maxBid = Double.parseDouble(txtMaxAutoBid.getText().replaceAll(",", "").trim()); } catch (Exception ignore) {}
-                                            try { step = Double.parseDouble(txtAutoBidStep.getText().replaceAll(",", "").trim()); } catch (Exception ignore) {}
+                                        // Auto-bid bây giờ sẽ lấy chuẩn giá đỉnh để cộng dồn
+                                        double currentPrice = highestBid.getAmount();
+                                        double nextBid = currentPrice + step;
 
-                                            double currentPrice = product.getCurrentPrice();
-                                            double nextBid = currentPrice + step;
-
-                                            if (nextBid <= maxBid) {
-                                                txtBidAmount.setText(String.format("%,.0f", nextBid));
-                                                btnBid.fire();
-                                            } else {
-                                                chkAutoBid.setSelected(false);
-                                                txtMaxAutoBid.setDisable(true);
-                                                txtAutoBidStep.setDisable(true);
-                                                lblMessage.setText("❌ Bạn đã mất TOP! Đấu giá tự động dừng do vượt ngân sách tối đa.");
-                                                lblMessage.setStyle("-fx-text-fill: #c0392b;");
-                                            }
-                                        });
-                                        autoBidDelay.playFromStart(); // Reset lại bộ đếm 2s
-                                    }
+                                        if (nextBid <= maxBid) {
+                                            txtBidAmount.setText(String.format("%,.0f", nextBid));
+                                            btnBid.fire();
+                                        } else {
+                                            chkAutoBid.setSelected(false);
+                                            txtMaxAutoBid.setDisable(true);
+                                            txtAutoBidStep.setDisable(true);
+                                            lblMessage.setText("❌ Bạn đã mất TOP! Đấu giá tự động dừng do vượt ngân sách tối đa.");
+                                            lblMessage.setStyle("-fx-text-fill: #c0392b;");
+                                        }
+                                    });
+                                    autoBidDelay.playFromStart(); // Reset lại bộ đếm 2s
                                 }
-                            } else {
-                                lblMessage.setText(""); // Xóa sạch dòng cảnh báo rác khi phòng đã kết thúc
+                            } else if (currentUser != null && highestBid.getBidderId().equals(currentUser.getUserId())) {
+                                lblMessage.setText("✅ Bạn đang giữ mức giá cao nhất!");
+                                lblMessage.setStyle("-fx-text-fill: #27ae60;");
                             }
-                        } // Đóng lệnh kiểm tra giá lớn hơn
-                    } // Đóng lệnh kiểm tra mảng rỗng
+                        } else {
+                            lblMessage.setText(""); // Xóa sạch dòng cảnh báo rác khi phòng đã kết thúc
+                        }
+                    } // Đóng lệnh kiểm tra giá lớn hơn
                 }); // Đóng Platform.runLater
             } // Đóng hàm onDataChange
 
