@@ -1056,47 +1056,72 @@ public class AuctionApp extends Application {
                                         @Override
                                         public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
                                             if ("OPEN".equals(snapshot.getValue(String.class))) {
-                                                // Chốt trạng thái trên Firebase ngay lập tức
+                                                // 1. Chốt trạng thái trên Firebase ngay lập tức
                                                 auction.repository.FirebaseConfig.getRef().child("products").child(product.getProId()).child("status").setValueAsync("CLOSED");
 
-                                                javafx.application.Platform.runLater(() -> {
-                                                    refreshPaymentUI[0].run();
-                                                    auction.model.BidTransaction highestBid = bidRepo.findLatestByProductId(product.getProId());
+                                                // 2. [BẢN VÁ LỖI]: Quét giá trực tiếp từ mây, tuyên bố người thắng minh bạch
+                                                auction.repository.FirebaseConfig.getRef().child("bids").orderByChild("productId").equalTo(product.getProId())
+                                                        .addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+                                                            @Override
+                                                            public void onDataChange(com.google.firebase.database.DataSnapshot bidSnapshot) {
+                                                                auction.model.BidTransaction highestBid = null;
+                                                                java.util.Set<String> participantIds = new java.util.HashSet<>();
 
-                                                    if (highestBid != null) {
-                                                        User winner = userRepo.findById(highestBid.getBidderId());
-                                                        if (winner != null) {
-                                                            auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                                                    winner.getUserId(), product.getProId(), "BUYER_ACTION",
-                                                                    "🎉 Chúc mừng bạn đã thắng đấu giá " + product.getProName() + "! Vui lòng thanh toán trong 1 tiếng."
-                                                            ));
-                                                            auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                                                    product.getSellerId(), product.getProId(), "SELLER_ACTION",
-                                                                    "🛎️ Sản phẩm " + product.getProName() + " đã chốt giá. Chờ khách thanh toán."
-                                                            ));
+                                                                for (com.google.firebase.database.DataSnapshot snap : bidSnapshot.getChildren()) {
+                                                                    String bId = snap.child("bidderId").getValue(String.class);
+                                                                    Double amt = snap.child("amount").getValue(Double.class);
+                                                                    String tStr = snap.child("time").getValue(String.class); // Lấy thêm thời gian
 
-                                                            java.util.List<auction.model.BidTransaction> allBids = bidRepo.findByProductId(product.getProId());
-                                                            java.util.Set<String> participantIds = new java.util.HashSet<>();
-                                                            if (allBids != null) {
-                                                                for (auction.model.BidTransaction b : allBids) participantIds.add(b.getBidderId());
+                                                                    if (bId != null && amt != null) {
+                                                                        participantIds.add(bId); // Ghi danh tất cả người đã đặt giá
+                                                                        if (highestBid == null || amt > highestBid.getAmount()) {
+                                                                            java.time.LocalDateTime bidTime = (tStr != null) ? java.time.LocalDateTime.parse(tStr) : java.time.LocalDateTime.now();
+
+                                                                            // [FIX LỖI]: Khởi tạo truyền thẳng 4 tham số, không dùng hàm set nữa
+                                                                            highestBid = new auction.model.BidTransaction(product.getProId(), bId, amt, bidTime);
+                                                                        }
+                                                                    }
+                                                                }
+
+                                                                if (highestBid != null) {
+                                                                    final auction.model.BidTransaction finalWinner = highestBid;
+
+                                                                    // SỬA LỖI 1: Gửi thẳng ID lên mây, đảm bảo người thắng 100% nhận được tin nhắn Giao Dịch
+                                                                    auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                            finalWinner.getBidderId(), product.getProId(), "BUYER_ACTION",
+                                                                            "🎉 Chúc mừng bạn đã thắng đấu giá [" + product.getProName() + "]! Vui lòng thanh toán trong 1 tiếng."
+                                                                    ));
+
+                                                                    // Gửi vào tab Giao Dịch cho Người Bán
+                                                                    auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                            product.getSellerId(), product.getProId(), "SELLER_ACTION",
+                                                                            "🛎️ Sản phẩm [" + product.getProName() + "] đã chốt giá. Chờ khách thanh toán."
+                                                                    ));
+
+                                                                    // SỬA LỖI 2: Phát loa CÔNG KHAI kết quả vào tab Hoạt Động cho TẤT CẢ mọi người
+                                                                    User u = userRepo.findById(finalWinner.getBidderId());
+                                                                    String winnerName = (u != null) ? u.getEmail() : finalWinner.getBidderId();
+
+                                                                    for (String pId : participantIds) {
+                                                                        auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                                pId, product.getProId(), "GROUP_UPDATE",
+                                                                                "📢 KẾT QUẢ ĐẤU GIÁ: [" + product.getProName() + "] đã thuộc về " + winnerName + " với mức giá chốt: " + String.format("%,.0f VNĐ", finalWinner.getAmount())
+                                                                        ));
+                                                                    }
+                                                                } else {
+                                                                    // Báo lỗi cho người bán nếu ế
+                                                                    auction.service.NotificationService.sendNotification(new auction.model.Notification(
+                                                                            product.getSellerId(), product.getProId(), "SELLER_ACTION",
+                                                                            "❌ Giao dịch thất bại: Không có ai trả giá cho [" + product.getProName() + "]"
+                                                                    ));
+                                                                }
+
+                                                                // Cập nhật lại giao diện
+                                                                javafx.application.Platform.runLater(() -> refreshPaymentUI[0].run());
                                                             }
-                                                            participantIds.remove(winner.getUserId());
-                                                            participantIds.remove(product.getSellerId());
-
-                                                            for (String pId : participantIds) {
-                                                                auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                                                        pId, product.getProId(), "GROUP_UPDATE",
-                                                                        "🔒 Phiên đấu giá [" + product.getProName() + "] đã kết thúc với mức giá " + String.format("%,.0f VNĐ", highestBid.getAmount()) + "."
-                                                                ));
-                                                            }
-                                                        }
-                                                    } else {
-                                                        auction.service.NotificationService.sendNotification(new auction.model.Notification(
-                                                                product.getSellerId(), product.getProId(), "SELLER_ACTION",
-                                                                "❌ Giao dịch thất bại: Không có ai trả giá cho " + product.getProName()
-                                                        ));
-                                                    }
-                                                });
+                                                            @Override
+                                                            public void onCancelled(com.google.firebase.database.DatabaseError error) {}
+                                                        });
                                             }
                                         }
                                         @Override
