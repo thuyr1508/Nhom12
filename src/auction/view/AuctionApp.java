@@ -1711,8 +1711,15 @@ public class AuctionApp extends Application {
     private void showNotificationPopup(String currentUserId) {
         if (currentUserId == null || currentUserId.isEmpty()) return;
 
+
         javafx.scene.control.ListView<auction.model.Notification> listGiaoDich = new javafx.scene.control.ListView<>();
         javafx.scene.control.ListView<auction.model.Notification> listHoatDong = new javafx.scene.control.ListView<>();
+
+
+        // [FIX]: Tăng kích thước font chữ cho dễ nhìn khi bảng phóng to
+        listGiaoDich.setStyle("-fx-font-size: 15px;");
+        listHoatDong.setStyle("-fx-font-size: 15px;");
+
 
         javafx.util.Callback<javafx.scene.control.ListView<auction.model.Notification>, javafx.scene.control.ListCell<auction.model.Notification>> cellFactory = lv -> new javafx.scene.control.ListCell<>() {
             @Override
@@ -1722,30 +1729,54 @@ public class AuctionApp extends Application {
                     setText(null);
                     setStyle("-fx-background-color: transparent;");
                 } else {
-                    String prefix = item.isRead() ? "" : "🔴 ";
-                    setText(prefix + item.getMessage());
-                    if (!item.isRead()) {
-                        setStyle("-fx-font-weight: bold; -fx-background-color: #f1f2f6; -fx-padding: 10px;");
-                    } else {
-                        setStyle("-fx-font-weight: normal; -fx-background-color: transparent; -fx-padding: 10px;");
+                    // Hiển thị chi tiết Ngày/Tháng/Năm và Giờ
+                    String timeStr = "";
+                    if (item.getTimestamp() > 0) {
+                        java.time.LocalDateTime time = java.time.Instant.ofEpochMilli(item.getTimestamp())
+                                .atZone(java.time.ZoneId.systemDefault()).toLocalDateTime();
+                        timeStr = "[" + time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")) + "] ";
                     }
+
+
+                    // TÍNH NĂNG TỐI GIẢN: Chưa đọc thì có 🔴, đọc rồi thì chuỗi rỗng (mất chấm)
+                    String prefix = item.isRead() ? "" : "🔴 ";
+                    setText(prefix + timeStr + item.getMessage());
+
+
+                    // Xóa bỏ đoạn in đậm và nền xám. Giữ 1 kiểu giao diện sạch sẽ cho tất cả!
+                    setStyle("-fx-padding: 12px; -fx-background-color: transparent;");
                 }
             }
         };
         listGiaoDich.setCellFactory(cellFactory);
         listHoatDong.setCellFactory(cellFactory);
 
+
+// =================================================================================
+        // 1. CHẶN BẮT CLICK CHUỘT: BẮN LỆNH CẬP NHẬT TRỰC TIẾP LÊN FIREBASE CHO CHẮC CỐP
+        // =================================================================================
         listGiaoDich.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null && !newVal.isRead()) {
-                auction.service.NotificationService.markAsRead(newVal.getNotificationId());
-            }
-        });
-        listHoatDong.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal != null && !newVal.isRead()) {
-                auction.service.NotificationService.markAsRead(newVal.getNotificationId());
+            if (newVal != null && !newVal.isRead() && newVal.getNotificationId() != null) {
+                // Thay vì gọi Service cũ, ta ép Firebase đổi trạng thái isRead thành true luôn
+                auction.repository.FirebaseConfig.getRef().child("notifications")
+                        .child(newVal.getNotificationId())
+                        .child("isRead").setValueAsync(true);
             }
         });
 
+
+        listHoatDong.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null && !newVal.isRead() && newVal.getNotificationId() != null) {
+                auction.repository.FirebaseConfig.getRef().child("notifications")
+                        .child(newVal.getNotificationId())
+                        .child("isRead").setValueAsync(true);
+            }
+        });
+
+
+        // =================================================================================
+        // 2. LOAD THÔNG BÁO TỪ FIREBASE VÀ FIX LỖI "MẤT TRÍ NHỚ" ID
+        // =================================================================================
         auction.repository.FirebaseConfig.getRef().child("notifications")
                 .orderByChild("targetUserId").equalTo(currentUserId)
                 .addValueEventListener(new com.google.firebase.database.ValueEventListener() {
@@ -1754,16 +1785,23 @@ public class AuctionApp extends Application {
                         java.util.List<auction.model.Notification> allNotis = new java.util.ArrayList<>();
                         for (com.google.firebase.database.DataSnapshot data : snapshot.getChildren()) {
                             auction.model.Notification n = data.getValue(auction.model.Notification.class);
-                            if (n != null) allNotis.add(n);
+                            if (n != null) {
+                                // [TỬ HUYỆT Ở ĐÂY]: Phải ép nó lấy cái Key của Firebase lưu làm ID!
+                                // Có dòng này thì lúc click chuột ở trên nó mới biết là đang bấm vào tin nhắn nào.
+                                n.setNotificationId(data.getKey());
+                                allNotis.add(n);
+                            }
                         }
 
+
                         allNotis.sort((n1, n2) -> Long.compare(n2.getTimestamp(), n1.getTimestamp()));
+
 
                         Platform.runLater(() -> {
                             listGiaoDich.getItems().clear();
                             listHoatDong.getItems().clear();
                             for (auction.model.Notification n : allNotis) {
-                                if (n.getType().equals("BUYER_ACTION") || n.getType().equals("SELLER_ACTION")) {
+                                if ("BUYER_ACTION".equals(n.getType()) || "SELLER_ACTION".equals(n.getType())) {
                                     listGiaoDich.getItems().add(n);
                                 } else {
                                     listHoatDong.getItems().add(n);
@@ -1775,19 +1813,32 @@ public class AuctionApp extends Application {
                     public void onCancelled(com.google.firebase.database.DatabaseError error) {}
                 });
 
+
         javafx.scene.control.Tab tab1 = new javafx.scene.control.Tab("Giao dịch", listGiaoDich);
         javafx.scene.control.Tab tab2 = new javafx.scene.control.Tab("Hoạt động", listHoatDong);
         tab1.setClosable(false); tab2.setClosable(false);
 
+
         javafx.scene.control.TabPane tabPane = new javafx.scene.control.TabPane(tab1, tab2);
-        tabPane.setPrefSize(400, 400);
+
 
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Trung tâm thông báo");
         alert.setHeaderText(null);
         alert.getDialogPane().setContent(tabPane);
+
+
+        // [FIX]: Đo kích thước màn hình máy tính và ép bảng to bằng 70%
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double targetWidth = screenBounds.getWidth() * 0.7;
+        double targetHeight = screenBounds.getHeight() * 0.7;
+        alert.getDialogPane().setPrefSize(targetWidth, targetHeight);
+
+
         alert.showAndWait();
     }
+
+
     public void showUserManagement() {
         BorderPane layout = new BorderPane(); layout.setPadding(new Insets(20)); layout.setStyle("-fx-background-color: #f4f6f7;");
         HBox header = new HBox(20); header.setAlignment(Pos.CENTER_LEFT); Button btnBack = new Button("← Quay lại"); btnBack.setStyle("-fx-background-color: #bdc3c7; -fx-text-fill: #2c3e50; -fx-font-weight: bold; -fx-cursor: hand;"); btnBack.setOnAction(e -> showMainDashboard()); Label lblTitle = new Label("QUẢN LÝ TÀI KHOẢN NGƯỜI DÙNG"); lblTitle.setStyle("-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: #2c3e50;"); header.getChildren().addAll(btnBack, lblTitle); layout.setTop(header); BorderPane.setMargin(header, new Insets(0, 0, 20, 0));
