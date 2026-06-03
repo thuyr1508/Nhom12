@@ -47,7 +47,7 @@ public class BidService {
         this.realtimeService = realtimeService;
         this.eventPublisher = eventPublisher;
         this.notificationService = notificationService;
-        this.userRepository = new UserRepository();
+        this.userRepository = userRepository;
     }
 
     // ĐẶT BID

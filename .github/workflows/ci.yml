@@ -1,51 +1,40 @@
-# CI – Build & Test
-# Chạy tự động mỗi khi push lên main/develop hoặc mở Pull Request
 name: CI – Build & Test
 
+#Kích hoạt WorkFlows
 on:
   push:
     branches: [ "main", "master", "develop" ]
   pull_request:
     branches: [ "main", "master" ]
 
+#Cài Java 17
 jobs:
   build-and-test:
-    name: ☕ Java 17 – Build & JUnit Tests
+    name: Java 17 – Build & JUnit Tests
     runs-on: ubuntu-latest
 
     steps:
-      # Lấy source code từ repository về máy runner
-      - name: 📥 Checkout source code
+      - name: Checkout source code
         uses: actions/checkout@v4
 
-      # Cài Java 17 – khớp với maven.compiler.source trong pom.xml
-      #     cache: maven → tái sử dụng ~/.m2 giữa các lần chạy,
-      #     giảm thời gian build từ ~3 phút xuống ~40 giây
-      - name: ☕ Set up JDK 17 (Temurin)
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: maven
 
-      # Tạo firebase-key.json giả (dummy)
-      # VẤN ĐỀ: FirebaseConfig.java gọi new FileInputStream("firebase-key.json")
-      #         ngay khi class được load → nếu file không tồn tại thì
-      #         Maven compile thất bại, CI không chạy được.
-      # GIẢI PHÁP: Tạo file JSON đúng cấu trúc service account của Google
-      #            nhưng credentials là dummy → Firebase Admin SDK parse OK,
-      #            không ném exception khi compile/load class.
-      # AN TOÀN: Các test dùng Mockito mock toàn bộ BidRepository,
-      #          UserRepository, NotificationService → không có code nào
-      #          thực sự gọi Firebase.getRef() trong quá trình test.
-      - name: 🔑 Create dummy firebase-key.json (for compile only)
+      # Tạo firebase-key.json với private key PKCS8 hợp lệ
+      # (Firebase Admin SDK parse key này khi load class, dù không kết nối mạng)
+      # Các test dùng Mockito nên không thực sự gọi Firebase
+      - name: Create dummy firebase-key.json
         run: |
           cat > firebase-key.json << 'EOF'
           {
             "type": "service_account",
             "project_id": "nhom12-auction-dummy",
-            "private_key_id": "dummy_key_id_0000000000000000000000000000000000000000",
-            "private_key": "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA0Z3VS5JJcds3xHn/ygWep4PAtEsZZHKVGPBL0BPKWQ1TnuUV\nR/CAQZR3bfTVBJAKz8nDR2XsNKyuOH2A/dJzlFLGz+Uk5XH0VX7WxqXPq8+o3+\nHdummy0000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\nDUMMYKEY==\n-----END RSA PRIVATE KEY-----\n",
+            "private_key_id": "abc123dummy456",
+            "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCgiuDfGYmboIdQ\nRUKA5YzaoUoqMy5YnwuxmcOtSFKIdRwIkQPGmuSLs7u5gle49cslmnjdDzbxBO/w\nLUq/8Ru5xfsOUGKcTlSyA1O7h+0KUSkP/GE8CWrqDHCIB+j/vMh8MfBuPXjAZj3m\ne8QC0BwT2FD1KaeC/8LW8WvylTPTUhiqNkPJll4d/+dcKv6RrW/vZKpNbmlkrYrr\nGb2qG7y3SrUcwL7fsjJQVZ8asBAifoFzbHSY6ZiYwFM6tW16UPz4ziw2o/aIvpMd\nKiOdDvl+svUAdsnx2cx70PBaTz058HhZENlPMapvPaR+wGbZsIUyqQaJK0lrhBiF\nPAi9s2ejAgMBAAECggEASCO/wmCOVjE/PJGyvYrozUFWuzm+ZLIrJgYrSI1MEOdW\nzn6jTLZDZodAHq70TjecrmwITYVNseX/D1S61x83zzWoh5kVhpkoM8mM8aK1oEIy\nCm3lH3433a3zTx0G1Qv2puAl4tOalBIdVJlezcjIJR652kB6dkIJQl6/nATxgc4W\n9pdr5ePYjI/tdD+4hHZZ+G3yRtGUj13VWrSGvDZwhu3yaUK81vS8H4RCG5RZVyEJ\nZwZi+e3BesgSqq3W5JcX8mlIDC1h+V7pA2j98+l5L913iMEgVQHSdaWiqIQdDj92\nynbKGJeRrZqskjy/EbPlC0pYwiRk6pj+9aO5Pmyg8QKBgQDL7ybWtZvfSiktcDKI\nhAAV+XW9RHR9d3bHqKL2YND2AQ3wcC+7ZpqCMzTLJW0u6hSiCYoxuedzXJmRLrJt\n4D/mhfbKUl8GWN3X9aNRLJ2mB4mkfamPj2tE7oWoLo2p03sPJWM6ZLxt9gK0hA01\nsX69ApRZkKOzVlqTMXgdtPIZmQKBgQDJh7UXydIfD9nfe49WuyEuioPC4Ebi1Y6O\nQy/Au+qZZF8PJSm/pO0ikn9rcY7z7qZ1UKiZvwU+y+Bm1V8w/d8C6Tqv6n+Y5OSh\ngd08ZiNFUavn5/23gqNRaGrlS6TgD4P2cj7OaTsWIJN055cKm733qJ1LWlm/YhZW\n1xoREs4omwKBgATnc1+mbmEoP2VAVXbC9d2RaitrAgIiZVDX1VNncJ7514P4rq0r\nAnwvDw3zkHSYXHapFBGuDsrPZ0H+hXvu8JpyjkS/Rlm4uV0AIzVIhWIAvGagPvuc\nz0+RDNXGiNGUrFjo5UH6Oi3KxLXilw67ffi9nyOoPseJRBRWFDVirI/BAoGADFir\nCIUNwWdoMp/QPUEDnGVSAytYTGdG74JAN6+LhNA4XqYpM5t4B6kv8zYmytzxB7jk\nS17/hERbQBGMXmT/N59wP/y+ynAjbZ2WHzAmswV44aE90vNG7CLYgamrtSpeLEf9\nfwnFW+qs/fl+MGEwNy72S/qCCw6ITdOpvigHx0cCgYAvfsjyTeiOwk+2WZh22SIv\nxetiWyHYviyH1kwH7BDwwzvk0PTcADZDE+udwdmw6X7N9asXRBnhsRcx0DmtxF4r\n97Lxczx2CNvCo5T6yzrLWNorwWwH3uti8vqUilq/ZRgcqNj00vU7/ZoYVnCdVWfp\nG5fdXIuinr3vsCHO0NkYzA==\n-----END PRIVATE KEY-----\n",
             "client_email": "dummy@nhom12-auction-dummy.iam.gserviceaccount.com",
             "client_id": "000000000000000000000",
             "auth_uri": "https://accounts.google.com/o/oauth2/auth",
@@ -55,31 +44,16 @@ jobs:
             "universe_domain": "googleapis.com"
           }
           EOF
-          echo "✅ dummy firebase-key.json created"
-          cat firebase-key.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('Keys:', list(d.keys()))"
 
-      # Biên dịch toàn bộ source code (không chạy test)
-      # -B = batch mode (không màu ANSI, phù hợp CI log)
-      # Nếu bước này fail → có lỗi compile, dừng sớm
-      - name: 🔨 Compile source (mvn compile)
+      - name: Compile source
         run: mvn compile -B
 
-      # Compile test classes
-      - name: 🔨 Compile test classes (mvn test-compile)
-        run: mvn test-compile -B
-
-      # Chạy toàn bộ JUnit 5 tests
-      # Surefire 3.1.2 (đã khai báo trong pom.xml) tự phát hiện
-      # @Test từ JUnit Jupiter và Mockito mock.
-      # 21 test cases: BidServiceTest(10) + ProductTest(7) + BidTransactionTest(4)
-      - name: 🧪 Run JUnit tests (mvn test)
+#Chạy test
+      - name: Run JUnit tests
         run: mvn test -B
 
-      # Upload báo cáo Surefire dưới dạng artifact
-      # → Vào tab Actions > lần chạy bất kỳ > Artifacts
-      # để tải về file XML/TXT xem chi tiết từng test
-      # if: always() → upload dù pass hay fail (để debug)
-      - name: 📊 Upload Surefire test report
+#Upload báo cáo
+      - name: Upload test report
         uses: actions/upload-artifact@v4
         if: always()
         with:
