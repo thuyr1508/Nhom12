@@ -654,7 +654,7 @@ public class AuctionApp extends Application {
 
         if (currentUser != null && product.getSellerId() != null && product.getSellerId().equals(currentUser.getUserId())) {
             if (product.getStatus() == ProductStatus.PENDING || product.getStatus() == ProductStatus.APPROVED) {
-                Button btnEdit = new Button("✏️ Sửa");
+                Button btnEdit = new Button("Sửa");
                 btnEdit.setStyle("-fx-background-color: #f39c12; -fx-text-fill: white; -fx-font-weight: bold; -fx-cursor: hand;");
                 btnEdit.setOnAction(e -> showAddProductDialog(product));
                 actionBox.getChildren().add(0, btnEdit);
@@ -1392,7 +1392,7 @@ public class AuctionApp extends Application {
         btnWithdraw.setStyle("-fx-background-color: #e67e22; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 15; -fx-padding: 10 20; -fx-cursor: hand;");
         actionBox.getChildren().addAll(txtAmount, btnDeposit, btnWithdraw);
 
-        Label lblHistTitle = new Label("Sổ nhật ký giao dịch tài chính (Nạp/Rút/Thanh toán)");
+        Label lblHistTitle = new Label("Lịch sử giao dịch (Nạp/Rút/Thanh toán)");
         lblHistTitle.setStyle("-fx-font-size: 16; -fx-font-weight: bold; -fx-text-fill: #34495e;");
         ListView<String> lvHistory = new ListView<>();
         VBox.setVgrow(lvHistory, Priority.ALWAYS);

@@ -54,19 +54,18 @@ public class FirebaseBidRepository implements BidRepository {
 
     @Override
     public void save(BidTransaction bid) {
-        // CÁCH CŨ CỦA ÔNG (Đã comment lại làm kỷ niệm):
-        // String key = bid.getProductId() + "_" + bid.getBidderId() + "_" + System.currentTimeMillis();
-
-        // CÁCH MỚI (TỐI ƯU 100%):
-        // Dùng lệnh push() của Firebase. Nó tự sinh ID ngẫu nhiên tuyệt đối an toàn,
-        // dập tắt hoàn toàn rủi ro trùng lặp khóa khi Auto-bid thi nhau nã lệnh cùng 1 lúc.
-        Map<String, Object> map = new HashMap<>();
+        java.util.Map<String, Object> map = new java.util.HashMap<>();
         map.put("productId", bid.getProductId());
         map.put("bidderId", bid.getBidderId());
         map.put("amount", bid.getAmount());
         map.put("time", bid.getTime().toString());
 
-        bidRef.push().setValueAsync(map);
+        // [FIX LỖI TRÙNG GIÁ CÙNG LÚC]:
+        // Ép ID của dòng dữ liệu trên Firebase bằng chính "MãSảnPhẩm_MứcGiá".
+        // Bỏ lệnh bidRef.push() đi, thay bằng bidRef.child(uniqueBidId).
+        // 2 thằng bắn cùng 1 giá sẽ tự động ghi đè lên nhau thành 1 dòng duy nhất!
+        String uniqueBidId = bid.getProductId() + "_" + String.format("%.0f", bid.getAmount());
+        bidRef.child(uniqueBidId).setValueAsync(map);
     }
 
     @Override
