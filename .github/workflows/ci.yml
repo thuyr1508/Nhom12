@@ -1,0 +1,88 @@
+# CI – Build & Test
+# Chạy tự động mỗi khi push lên main/develop hoặc mở Pull Request
+name: CI – Build & Test
+
+on:
+  push:
+    branches: [ "main", "master", "develop" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-test:
+    name: ☕ Java 17 – Build & JUnit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      # Lấy source code từ repository về máy runner
+      - name: 📥 Checkout source code
+        uses: actions/checkout@v4
+
+      # Cài Java 17 – khớp với maven.compiler.source trong pom.xml
+      #     cache: maven → tái sử dụng ~/.m2 giữa các lần chạy,
+      #     giảm thời gian build từ ~3 phút xuống ~40 giây
+      - name: ☕ Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      # Tạo firebase-key.json giả (dummy)
+      # VẤN ĐỀ: FirebaseConfig.java gọi new FileInputStream("firebase-key.json")
+      #         ngay khi class được load → nếu file không tồn tại thì
+      #         Maven compile thất bại, CI không chạy được.
+      # GIẢI PHÁP: Tạo file JSON đúng cấu trúc service account của Google
+      #            nhưng credentials là dummy → Firebase Admin SDK parse OK,
+      #            không ném exception khi compile/load class.
+      # AN TOÀN: Các test dùng Mockito mock toàn bộ BidRepository,
+      #          UserRepository, NotificationService → không có code nào
+      #          thực sự gọi Firebase.getRef() trong quá trình test.
+      - name: 🔑 Create dummy firebase-key.json (for compile only)
+        run: |
+          cat > firebase-key.json << 'EOF'
+          {
+            "type": "service_account",
+            "project_id": "nhom12-auction-dummy",
+            "private_key_id": "dummy_key_id_0000000000000000000000000000000000000000",
+            "private_key": "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA0Z3VS5JJcds3xHn/ygWep4PAtEsZZHKVGPBL0BPKWQ1TnuUV\nR/CAQZR3bfTVBJAKz8nDR2XsNKyuOH2A/dJzlFLGz+Uk5XH0VX7WxqXPq8+o3+\nHdummy0000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\n0000000000000000000000000000000000000000000000000000000000000000\nDUMMYKEY==\n-----END RSA PRIVATE KEY-----\n",
+            "client_email": "dummy@nhom12-auction-dummy.iam.gserviceaccount.com",
+            "client_id": "000000000000000000000",
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+            "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+            "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/dummy",
+            "universe_domain": "googleapis.com"
+          }
+          EOF
+          echo "✅ dummy firebase-key.json created"
+          cat firebase-key.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('Keys:', list(d.keys()))"
+
+      # Biên dịch toàn bộ source code (không chạy test)
+      # -B = batch mode (không màu ANSI, phù hợp CI log)
+      # Nếu bước này fail → có lỗi compile, dừng sớm
+      - name: 🔨 Compile source (mvn compile)
+        run: mvn compile -B
+
+      # Compile test classes
+      - name: 🔨 Compile test classes (mvn test-compile)
+        run: mvn test-compile -B
+
+      # Chạy toàn bộ JUnit 5 tests
+      # Surefire 3.1.2 (đã khai báo trong pom.xml) tự phát hiện
+      # @Test từ JUnit Jupiter và Mockito mock.
+      # 21 test cases: BidServiceTest(10) + ProductTest(7) + BidTransactionTest(4)
+      - name: 🧪 Run JUnit tests (mvn test)
+        run: mvn test -B
+
+      # Upload báo cáo Surefire dưới dạng artifact
+      # → Vào tab Actions > lần chạy bất kỳ > Artifacts
+      # để tải về file XML/TXT xem chi tiết từng test
+      # if: always() → upload dù pass hay fail (để debug)
+      - name: 📊 Upload Surefire test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: surefire-test-report
+          path: target/surefire-reports/
+          retention-days: 30
