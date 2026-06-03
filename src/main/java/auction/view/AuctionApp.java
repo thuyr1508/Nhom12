@@ -1051,6 +1051,9 @@ public class AuctionApp extends Application {
                         // [PHỤC HỒI CHỐT CHẶN]: Phải kiểm tra đúng OPEN mới chạy. Kẻo nó ghi đè mất trạng thái "Đã thanh toán" của ông!
                         if (!isFinished[0] && product.getStatus() == auction.mode.ProductStatus.OPEN) {
                             isFinished[0] = true;
+                            // Đảm bảo các đồng hồ chạy ngầm khác bị đá văng ra ngoài, không thể lặp!
+                            // =====================================================================
+                            product.setStatus(auction.mode.ProductStatus.CLOSED);
 
                             // 1. ÉP KHÓA PHÒNG NGAY LẬP TỨC
                             auction.repository.FirebaseConfig.getRef().child("products").child(product.getProId()).child("status").setValueAsync("CLOSED");
