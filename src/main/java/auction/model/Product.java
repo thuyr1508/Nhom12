@@ -155,9 +155,7 @@ public class Product {
         this.currentPrice = currentPrice;
     }
 
-    // =======================================================
     // TÍNH NĂNG MỚI: Bổ sung hàm setStartTime để sửa lỗi ở file AuctionApp
-    // =======================================================
     public void setStartTime(LocalDateTime startTime) {
         this.startTime = startTime;
     }
